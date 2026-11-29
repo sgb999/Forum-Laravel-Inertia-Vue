@@ -1,0 +1,42 @@
+name: Close linked issues
+
+# GitHub only auto-closes "Closes #N" issues on merges into the default branch (master).
+# Feature PRs merge into staging, so this closes their issues as soon as they merge there too.
+on:
+  pull_request:
+    types: [closed]
+    branches: [staging, master]
+
+permissions:
+  issues: write
+
+jobs:
+  close-linked-issues:
+    name: close-linked-issues
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close issues named with "Closes #N"
+        env:
+          # Passed via env (never interpolated into the script) so PR text cannot inject shell.
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -u
+          ids=$(printf '%s' "$PR_BODY" | grep -oiE '\bcloses[[:space:]]+#[0-9]+\b' | grep -oE '[0-9]+$' | sort -un || true)
+          if [ -z "$ids" ]; then
+            echo "No 'Closes #N' in the PR description; nothing to close."
+            exit 0
+          fi
+          for id in $ids; do
+            state=$(gh issue view "$id" --repo "$REPO" --json state --jq .state 2>/dev/null || echo MISSING)
+            case "$state" in
+              OPEN) gh issue close "$id" --repo "$REPO" --reason completed \
+                      --comment "Closed by #$PR_NUMBER, merged into \`$BASE_REF\`." && echo "Closed #$id." ;;
+              CLOSED) echo "#$id is already closed." ;;
+              *) echo "::warning title=Close linked issues::#$id is not an issue in this repo; skipped." ;;
+            esac
+          done
