@@ -17,7 +17,7 @@ Automated Dependabot PRs authored by `dependabot[bot]` from this repository on a
 
 ## Issues and auto-close
 
-GitHub only auto-closes issues (`Closes #N`) when the PR is merged into the **default branch**, which is `master`. Issues for feature PRs merged into `staging` therefore stay open until the release PR lands on `master`. This is expected; close them at release or reference them in the release PR.
+When a PR merges into `staging` or `master`, the `Close linked issues` workflow (`.github/workflows/close-linked-issues.yml`) closes every issue named on a line that starts with `Closes #N` (one per line; a leading `- ` is fine) in its description. Mentions mid-sentence, inside `<!-- -->` comments (even multi-line) or inside code blocks are ignored, and PR numbers are skipped. Use `Refs #N` for an issue that should stay open. PRs from forks get a read-only token, so close their issues by hand. (GitHub's own auto-close only works on the default branch, `master`, so the workflow covers `staging`.)
 
 ## Not covered by this change
 
