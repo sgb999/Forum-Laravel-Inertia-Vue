@@ -26,17 +26,39 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -u
-          ids=$(printf '%s' "$PR_BODY" | grep -oiE '\bcloses[[:space:]]+#[0-9]+\b' | grep -oE '[0-9]+$' | sort -un || true)
+          # Only a line that starts with "Closes #N" (optionally after "- " or "* ") counts, one per line,
+          # so quoted, negated or <!-- commented --> mentions are ignored.
+          ids=$(printf '%s\n' "$PR_BODY" | tr -d '\r' \
+            | grep -oiE '^[[:space:]]*([-*][[:space:]]+)?closes[[:space:]]+#[0-9]+([^0-9A-Za-z_]|$)' \
+            | grep -oE '#[0-9]+' | tr -d '#' | sort -un || true)
           if [ -z "$ids" ]; then
-            echo "No 'Closes #N' in the PR description; nothing to close."
+            echo "No line starting with 'Closes #N' in the PR description; nothing to close."
             exit 0
           fi
+          fail=0
           for id in $ids; do
-            state=$(gh issue view "$id" --repo "$REPO" --json state --jq .state 2>/dev/null || echo MISSING)
-            case "$state" in
-              OPEN) gh issue close "$id" --repo "$REPO" --reason completed \
-                      --comment "Closed by #$PR_NUMBER, merged into \`$BASE_REF\`." && echo "Closed #$id." ;;
-              CLOSED) echo "#$id is already closed." ;;
-              *) echo "::warning title=Close linked issues::#$id is not an issue in this repo; skipped." ;;
-            esac
+            # The issues API also returns PRs; .pull_request is set only for them.
+            if ! info=$(gh api "repos/$REPO/issues/$id" --jq '[.state, (.pull_request != null)] | @tsv' 2>err.txt); then
+              if grep -q 'HTTP 404' err.txt; then
+                echo "::warning title=Close linked issues::#$id does not exist in this repo; skipped."
+              else
+                echo "::error title=Close linked issues::Could not look up #$id: $(cat err.txt)"
+                fail=1
+              fi
+              continue
+            fi
+            state=${info%%$'\t'*}
+            is_pr=${info##*$'\t'}
+            if [ "$is_pr" = "true" ]; then
+              echo "::warning title=Close linked issues::#$id is a pull request, not an issue; skipped."
+            elif [ "$state" = "closed" ]; then
+              echo "#$id is already closed."
+            elif gh issue close "$id" --repo "$REPO" --reason completed \
+                   --comment "Closed by #$PR_NUMBER, merged into \`$BASE_REF\`."; then
+              echo "Closed #$id."
+            else
+              echo "::error title=Close linked issues::Failed to close #$id."
+              fail=1
+            fi
           done
+          exit "$fail"
