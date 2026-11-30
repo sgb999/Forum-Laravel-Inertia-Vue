@@ -20,7 +20,7 @@ Automated Dependabot PRs authored by `dependabot[bot]` from this repository on a
 Every new pull request starts as a draft, including those opened by bots and scripts.
 
 1. **Open it as a draft.** On GitHub choose **Create draft pull request** from the button's drop-down. Use `gh pr create --draft`, or `"draft": true` in the API.
-2. **The owner validates the draft.** PR jobs are skipped, so no runner is used. GitHub still lists skipped runs, named like `unit-feature (draft)`.
+2. **The owner validates the draft.** PR jobs are skipped, so no runner is used. GitHub still lists the jobs as skipped; a required one shows its name formula (containing `(draft)`) instead of a plain name.
 3. **Mark it Ready for review.** This runs every PR check on the latest commit.
 4. **QA starts once the required checks pass.**
 
