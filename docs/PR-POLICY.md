@@ -15,6 +15,21 @@ Release and sync PRs from this repo's own `staging` or `master` are exempt from 
 
 Automated Dependabot PRs authored by `dependabot[bot]` from this repository on a generated `dependabot/<ecosystem>/...` branch targeting `staging` are exempt from the branch-name and exact-title rules (rules 2 and 5). They must still link an issue (rule 1) and target `staging`: open an issue for the update and add `Closes #N` to the Dependabot PR's description, which re-runs the check. Ordinary contributors or bots using the `dependabot/` prefix must use `dependabot/{issue_id}` and follow rules 1-5.
 
+## Draft first
+
+Every new pull request starts as a draft, including those opened by bots and scripts.
+
+1. **Open it as a draft.** On GitHub choose **Create draft pull request** from the button's drop-down. Use `gh pr create --draft`, or `"draft": true` in the API.
+2. **The owner validates the draft.** PR jobs are skipped, so no runner is used. GitHub still lists skipped runs, named like `unit-feature (draft)`.
+3. **Mark it Ready for review.** This runs every PR check on the latest commit.
+4. **QA starts once the required checks pass.**
+
+To pause CI again, choose **Convert to draft**; jobs already running are not cancelled by the conversion itself.
+
+Dependabot cannot open drafts: convert its PR to draft by hand if you want to validate it first.
+
+A new workflow job must carry `if: ${{ !github.event.pull_request.draft }}`. If it is a required check, it must also use a different name while draft (see `unit-feature`), because GitHub counts a skipped job as passed.
+
 ## Issues and auto-close
 
 GitHub only auto-closes issues (`Closes #N`) when the PR is merged into the **default branch**, which is `master`. Issues for feature PRs merged into `staging` therefore stay open until the release PR lands on `master`. This is expected; close them at release or reference them in the release PR.

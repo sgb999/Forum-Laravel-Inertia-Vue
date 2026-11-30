@@ -2,7 +2,7 @@ name: PR policy
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
 
 permissions:
   pull-requests: read
@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   pr-policy:
-    name: pr-policy
+    # Draft runs use another name: a skipped job satisfies a required check of the same name.
+    name: ${{ github.event.pull_request.draft && 'pr-policy (draft)' || 'pr-policy' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - name: Check PR policy
