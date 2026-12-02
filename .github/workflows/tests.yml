@@ -2,6 +2,7 @@ name: tests
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [master]
 
@@ -11,6 +12,9 @@ concurrency:
 
 jobs:
   unit-feature:
+    # Draft runs use another name: a skipped job satisfies a required check of the same name.
+    name: ${{ github.event.pull_request.draft && 'unit-feature (draft)' || 'unit-feature' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     env:
       APP_KEY: base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
@@ -48,6 +52,7 @@ jobs:
         run: php ./vendor/bin/pest --compact --testsuite=Unit,Feature
 
   postgres-lock:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     env:
       APP_KEY: base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
@@ -97,6 +102,9 @@ jobs:
         run: php ./vendor/bin/pest --compact --configuration=phpunit.postgres-ci.xml tests/Feature/MigrateWithAdvisoryLockTest.php
 
   browser:
+    # Draft runs use another name: a skipped job satisfies a required check of the same name.
+    name: ${{ github.event.pull_request.draft && 'browser (draft)' || 'browser' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     env:
       APP_KEY: base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
