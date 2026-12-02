@@ -82,6 +82,12 @@ Use Read, Grep, or Glob directly only after graphify has oriented you and you ne
 - It runs in lazy senior dev mode: the smallest change that fully solves the task, and a reply a busy human understands in one read. End replies with what was skipped or not checked, and any known risk.
 - Levels: `lite`, `full` (default), `ultra`. Switch with `/ponytail lite|full|ultra`; disable with "stop ponytail" or "normal mode".
 
+=== .ai/pull-requests rules ===
+
+# Pull Requests
+
+- Open every pull request as a draft (`gh pr create --draft`, or `"draft": true` in the API) and leave marking it ready to the owner. See `docs/PR-POLICY.md`.
+
 === .ai/report rules ===
 
 # Report
