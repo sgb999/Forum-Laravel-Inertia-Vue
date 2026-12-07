@@ -54,12 +54,13 @@ class Kernel extends HttpKernel
             // \Illuminate\Session\Middleware\AuthenticateSession::class,
             ShareErrorsFromSession::class,
             Middleware\VerifyCsrfToken::class,
+            Middleware\ThrottleGlobalRequests::class,
             SubstituteBindings::class,
             Middleware\HandleInertiaRequests::class,
         ],
         'api' => [
             // \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
-            'throttle:api',
+            Middleware\ThrottleGlobalRequests::class,
             SubstituteBindings::class,
         ],
     ];
@@ -82,4 +83,14 @@ class Kernel extends HttpKernel
         'throttle'         => ThrottleRequests::class,
         'verified'         => EnsureEmailIsVerified::class,
     ];
+
+    protected function syncMiddlewareToRouter(): void
+    {
+        $index = array_search(ThrottleRequests::class, $this->middlewarePriority, true);
+        if ($index !== false && !in_array(Middleware\ThrottleGlobalRequests::class, $this->middlewarePriority, true)) {
+            array_splice($this->middlewarePriority, $index, 0, [Middleware\ThrottleGlobalRequests::class]);
+        }
+
+        parent::syncMiddlewareToRouter();
+    }
 }
