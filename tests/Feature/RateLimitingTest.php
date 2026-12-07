@@ -179,3 +179,33 @@ test('inertia requests over the rate limit render the Error component with 429 a
         ->assertJsonPath('props.status', 429)
         ->assertJsonStructure(['props' => ['retryAfter']]);
 });
+
+test('csrf-rejected web post requests count toward the global rate limit and return 429 once exceeded', function () {
+    config([
+        'rate-limiting.global_per_minute' => 2,
+        'rate-limiting.auth_per_minute'   => 100,
+    ]);
+
+    app()->detectEnvironment(fn () => 'local');
+
+    try {
+        for ($i = 0; $i < 2; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.60'])
+                ->post(route('login.post'), [
+                    'email'    => 'nobody@example.com',
+                    'password' => 'wrong-password',
+                ])
+                ->assertStatus(419);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.60'])
+            ->post(route('login.post'), [
+                'email'    => 'nobody@example.com',
+                'password' => 'wrong-password',
+            ])
+            ->assertStatus(429)
+            ->assertHeader('Retry-After');
+    } finally {
+        app()->detectEnvironment(fn () => 'testing');
+    }
+});
