@@ -70,27 +70,50 @@ test('global rate limit keys signed-in users by user id across web and api witho
         ->assertOk();
 });
 
-test('trusted proxy headers give each visitor behind a proxy their own rate limit bucket', function () {
+test('two-hop trusted proxy chain isolates visitors and ignores spoofed leftmost X-Forwarded-For entries', function () {
     config(['rate-limiting.global_per_minute' => 2]);
 
+    // Chain: visitor -> external edge proxy (172.17.0.1) -> kamal-proxy (172.18.0.2) -> app.
+    // Spoofed leftmost XFF entry (198.51.100.99) must not be trusted or used as the bucket key.
     for ($i = 0; $i < 2; $i++) {
-        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])
-            ->withHeader('X-Forwarded-For', '203.0.113.10')
+        $this->withServerVariables(['REMOTE_ADDR' => '172.18.0.2'])
+            ->withHeader('X-Forwarded-For', '198.51.100.99, 203.0.113.10, 172.17.0.1')
             ->get(route('login.index'))
             ->assertOk();
     }
 
-    $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])
-        ->withHeader('X-Forwarded-For', '203.0.113.10')
+    // Same real visitor with a different spoofed leftmost IP still hits 203.0.113.10's bucket.
+    $this->withServerVariables(['REMOTE_ADDR' => '172.18.0.2'])
+        ->withHeader('X-Forwarded-For', '198.51.100.77, 203.0.113.10, 172.17.0.1')
         ->get(route('login.index'))
         ->assertStatus(429)
         ->assertHeader('Retry-After');
 
-    // Same proxy IP, different forwarded visitor IP -> not throttled.
-    $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.1'])
-        ->withHeader('X-Forwarded-For', '203.0.113.20')
+    // Different real visitor through the same proxy hops and same spoofed leftmost IP gets its own bucket.
+    $this->withServerVariables(['REMOTE_ADDR' => '172.18.0.2'])
+        ->withHeader('X-Forwarded-For', '198.51.100.99, 203.0.113.20, 172.17.0.1')
         ->get(route('login.index'))
         ->assertOk();
+});
+
+test('unauthenticated api traffic is rate limited with 429 instead of returning 401 forever', function () {
+    config(['rate-limiting.global_per_minute' => 2]);
+
+    for ($i = 0; $i < 2; $i++) {
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.50'])
+            ->getJson('/api/message/1')
+            ->assertStatus(401);
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.50'])
+        ->getJson('/api/message/1')
+        ->assertStatus(429)
+        ->assertHeader('Retry-After');
+
+    // A different client IP still reaches auth and gets 401.
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.51'])
+        ->getJson('/api/message/1')
+        ->assertStatus(401);
 });
 
 test('login and registration enforce the stricter auth rate limit', function () {
