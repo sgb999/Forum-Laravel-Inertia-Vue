@@ -59,7 +59,7 @@ WORKDIR /var/www/html
 ##############################################
 # Stage 3: Shared PHP base (app / reverb / queue / scheduler all use this)
 ##############################################
-FROM php:8.5-fpm-alpine AS base
+FROM php:8.6-fpm-alpine AS base
 
 RUN --mount=type=cache,target=/var/cache/apk,sharing=locked \
     apk update && \
@@ -146,7 +146,7 @@ CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
 # Stage 6: Browser test runner (Pest + Playwright)
 # Debian-based because Playwright's Chromium has no musl build.
 ##############################################
-FROM php:8.5-cli AS browser
+FROM php:8.6-cli AS browser
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 
