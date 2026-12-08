@@ -203,8 +203,8 @@ importers:
         specifier: ^11.28.10
         version: 11.28.10
       sweetalert2:
-        specifier: ^11.26.25
-        version: 11.26.25
+        specifier: ^11.26.26
+        version: 11.26.26
       vue-filepond:
         specifier: ^8.0.0
         version: 8.0.0(filepond@4.32.12)(vue@3.5.44(typescript@6.0.3))
@@ -1059,8 +1059,8 @@ packages:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
     engines: {node: '>=0.10.0'}
 
-  sweetalert2@11.26.25:
-    resolution: {integrity: sha512-+hunCOJdJ6FLj04T9YSLvvZXRjsvIkTeTKP2e4VF8CaBias961BTnWiSFAy7F/CM5eq3QK2Rraoc5Gzftslvkg==}
+  sweetalert2@11.26.26:
+    resolution: {integrity: sha512-ihhDJ/0wA+jpuakxnD5CTBzhos96NVSnt7iHoIS6IaqHFwkQNQ2Q4BJwXeHARfsCvhVH4o1GMm80LZRWN9ST6g==}
 
   sweetalert2@11.4.4:
     resolution: {integrity: sha512-9yYWQuRT1v9JNI/paPTSYV+68MHwe9C+HQ/I2jtfaFzoJgYRftWXOs4JqmDSjT7m2m4r8ebMMn8LcxD1Wq9B/w==}
@@ -1894,7 +1894,7 @@ snapshots:
 
   source-map-js@1.2.2: {}
 
-  sweetalert2@11.26.25: {}
+  sweetalert2@11.26.26: {}
 
   sweetalert2@11.4.4: {}
 
