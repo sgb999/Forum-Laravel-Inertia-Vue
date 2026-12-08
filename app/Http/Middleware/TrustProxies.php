@@ -12,6 +12,8 @@ class TrustProxies extends Middleware
     /**
      * The trusted proxies for this application.
      *
+     * Configured via config/trustedproxy.php (`TRUSTED_PROXIES` env var).
+     *
      * @var array<int, string>|string|null
      */
     protected $proxies;

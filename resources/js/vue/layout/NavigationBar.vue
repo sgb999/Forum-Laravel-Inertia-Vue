@@ -107,8 +107,8 @@ defineOptions({
 
 const page = usePage();
 
-const isLoggedIn = computed(() => page.props.auth.login);
-const username = computed(() => page.props.auth.user.username ?? undefined);
+const isLoggedIn = computed(() => page.props.auth?.login ?? false);
+const username = computed(() => page.props.auth?.user?.username ?? undefined);
 
 const isMenuOpen = ref(false);
 const menuButton = ref<HTMLButtonElement | null>(null);

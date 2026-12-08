@@ -1,4 +1,5 @@
-<!-- Title: exactly your branch name, e.g. "feature/123" or "hotfix/45" -->
+<!-- Open as a draft: choose "Create draft pull request" (CLI: gh pr create --draft). CI starts when you mark it "Ready for review". -->
+<!-- Title: exactly your branch name, e.g. "feature/123", "dependabot/181" or "hotfix/45" -->
 Closes #
 
 ## Outcome
