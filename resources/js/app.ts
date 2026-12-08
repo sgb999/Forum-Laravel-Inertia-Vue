@@ -7,7 +7,11 @@ import VueSweetalert2 from 'vue-sweetalert2';
 import 'sweetalert2/dist/sweetalert2.min.css';
 import moment from "moment/moment";
 
-await useHttp({}).get('/sanctum/csrf-cookie');
+try {
+    await useHttp({}).get('/sanctum/csrf-cookie');
+} catch {
+    // Allow Inertia to still mount error pages (e.g. 429) if the CSRF cookie request fails.
+}
 
 createInertiaApp({
     id: 'app',

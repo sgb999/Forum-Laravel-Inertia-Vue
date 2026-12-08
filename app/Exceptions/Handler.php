@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Throwable;
 
 class Handler extends ExceptionHandler
@@ -33,6 +36,19 @@ class Handler extends ExceptionHandler
     public function register()
     {
         $this->reportable(function (Throwable $e) {
+        });
+
+        $this->renderable(function (ThrottleRequestsException $e, Request $request) {
+            if ($request->inertia() || !$request->expectsJson()) {
+                $headers = $e->getHeaders();
+
+                return Inertia::render('Error', [
+                    'status'     => 429,
+                    'retryAfter' => isset($headers['Retry-After']) ? (int) $headers['Retry-After'] : null,
+                ])->toResponse($request)->setStatusCode(429)->withHeaders($headers);
+            }
+
+            return null;
         });
     }
 }

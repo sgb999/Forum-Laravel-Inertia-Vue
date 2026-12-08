@@ -31,7 +31,7 @@ Route::middleware('guest')->group(function () {
     Route::inertia('/login', 'user/Login')->name('login.index');
     Route::inertia('/register', 'user/Register')->name('register.index');
 
-    Route::controller(UserController::class)->group(function () {
+    Route::controller(UserController::class)->middleware('throttle:auth')->group(function () {
         Route::post('/login', 'login')->name('login.post');
         Route::post('/register', 'register')->name('register.post');
     });
