@@ -9,7 +9,7 @@
         "@types/lodash": "^4.17.27",
         "@types/node": "^25.9.9",
         "@vitejs/plugin-vue": "^6.0.10",
-        "axios": "^1.21.0",
+        "axios": "^1.22.0",
         "laravel-echo": "^2.6.3",
         "laravel-vite-plugin": "^3.2.0",
         "playwright": "1.64.1",
@@ -33,7 +33,7 @@
         "filepond-plugin-image-validate-size": "^1.2.7",
         "moment": "^2.31.0",
         "pnpm": "^11.28.10",
-        "sweetalert2": "^11.26.25",
+        "sweetalert2": "^11.26.26",
         "vue-filepond": "^8.0.0",
         "vue-sweetalert2": "^5.0.11",
         "ziggy-js": "^2.6.5"

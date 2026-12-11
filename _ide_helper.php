@@ -16439,17 +16439,6 @@
      
 }
 
-    namespace Nuwave\Lighthouse { 
-            /**
-     * The main entrypoint to GraphQL execution.
-     *
-     */ 
-        class GraphQL {
-         
-    }
-     
-}
-
     namespace Spatie\LaravelIgnition\Facades { 
             /**
      * 
@@ -20576,7 +20565,6 @@ namespace  {
             class Validator extends \Illuminate\Support\Facades\Validator {}
             class View extends \Illuminate\Support\Facades\View {}
             class Clockwork extends \Clockwork\Support\Laravel\Facade {}
-            class graphql extends \Nuwave\Lighthouse\GraphQL {}
             class Flare extends \Spatie\LaravelIgnition\Facades\Flare {}
      
 }
