@@ -7,8 +7,8 @@
     "devDependencies": {
         "@laravel/echo-vue": "^2.6.3",
         "@types/lodash": "^4.17.28",
-        "@types/node": "^25.9.9",
-        "@vitejs/plugin-vue": "^6.1.1",
+        "@types/node": "^26.6.11",
+        "@vitejs/plugin-vue": "^6.0.10",
         "axios": "^1.22.0",
         "laravel-echo": "^2.6.3",
         "laravel-vite-plugin": "^3.2.0",
