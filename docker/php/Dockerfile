@@ -30,7 +30,7 @@ RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-scr
 ##############################################
 # Stage 2: Frontend build (Vite / Inertia CSR)
 ##############################################
-FROM node:22-alpine AS frontend
+FROM node:26-alpine AS frontend
 WORKDIR /app
 # Vite inlines these into the built JS at compile time (see resources/js/echo.ts).
 # Only public Reverb connection details - never pass REVERB_APP_SECRET here.
@@ -52,7 +52,7 @@ RUN pnpm run build
 ##############################################
 # Stage 2b: Frontend dev image (used by the `vite` service in compose)
 ##############################################
-FROM node:22-alpine AS frontend-dev
+FROM node:26-alpine AS frontend-dev
 RUN corepack enable && corepack prepare pnpm@12.16.1 --activate
 WORKDIR /var/www/html
 
