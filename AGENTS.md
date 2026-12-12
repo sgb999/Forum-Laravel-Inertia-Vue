@@ -94,6 +94,17 @@ Use Read, Grep, or Glob directly only after graphify has oriented you and you ne
 
 - Activate the `report` skill when the user wants to report an OpenCode issue or bug. It collects standard diagnostics, adds user-specific reproduction context, and publishes the issue with GitHub CLI.
 
+=== .ai/start-issues rules ===
+
+## Starting a new issue (OpenMausBot bots only)
+
+This applies only when the `OMB_DATA_DIR` environment variable is set (an OpenMausBot bot). Otherwise, for example Claude Code on a developer's own machine, ignore this section.
+
+- Start every new issue from the latest pull of `staging`, never from a local or un-fetched branch. Run:
+  `GH_TOKEN=<your own GitHub App token> wt-new Forum-Laravel-Inertia-Vue <bot> <issue>`
+- It fetches from GitHub first and stops if that fails, fast-forwards the main checkout, then creates `/storage/Forum-Laravel-Inertia-Vue/.worktrees/<bot>-<issue>` on `feature/<issue>` from the just-fetched `origin/staging`. If `feature/<issue>` is already on GitHub, it checks that branch out and updates it instead.
+- Work, commit and push only in that worktree. Before pushing later work, pull or rebase on the latest `origin/staging`.
+
 === .ai/tailwindcss-development rules ===
 
 # Tailwind CSS
