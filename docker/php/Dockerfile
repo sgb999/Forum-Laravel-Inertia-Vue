@@ -42,7 +42,7 @@ ENV VITE_REVERB_APP_KEY=${VITE_REVERB_APP_KEY} \
     VITE_REVERB_HOST=${VITE_REVERB_HOST} \
     VITE_REVERB_PORT=${VITE_REVERB_PORT} \
     VITE_REVERB_SCHEME=${VITE_REVERB_SCHEME}
-RUN corepack enable && corepack prepare pnpm@12.16.1 --activate
+RUN npm install -g pnpm@12.16.1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile
@@ -53,7 +53,7 @@ RUN pnpm run build
 # Stage 2b: Frontend dev image (used by the `vite` service in compose)
 ##############################################
 FROM node:26-alpine AS frontend-dev
-RUN corepack enable && corepack prepare pnpm@12.16.1 --activate
+RUN npm install -g pnpm@12.16.1
 WORKDIR /var/www/html
 
 ##############################################
