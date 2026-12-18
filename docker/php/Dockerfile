@@ -56,7 +56,9 @@ FROM node:26-alpine AS frontend-dev
 WORKDIR /var/www/html
 # corepack reads the version and sha512 from "packageManager" and verifies them.
 COPY package.json ./
-RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate
+# pnpm --version fetches the native binary now, so containers need no download at start.
+RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate \
+    && pnpm --version
 
 ##############################################
 # Stage 3: Shared PHP base (app / reverb / queue / scheduler all use this)
