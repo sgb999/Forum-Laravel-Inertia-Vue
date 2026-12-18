@@ -42,8 +42,8 @@ ENV VITE_REVERB_APP_KEY=${VITE_REVERB_APP_KEY} \
     VITE_REVERB_HOST=${VITE_REVERB_HOST} \
     VITE_REVERB_PORT=${VITE_REVERB_PORT} \
     VITE_REVERB_SCHEME=${VITE_REVERB_SCHEME}
-RUN corepack enable && corepack prepare pnpm@12.16.1 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile
 COPY . .
@@ -53,8 +53,12 @@ RUN pnpm run build
 # Stage 2b: Frontend dev image (used by the `vite` service in compose)
 ##############################################
 FROM node:26-alpine AS frontend-dev
-RUN corepack enable && corepack prepare pnpm@12.16.1 --activate
 WORKDIR /var/www/html
+# corepack reads the version and sha512 from "packageManager" and verifies them.
+COPY package.json ./
+# pnpm --version fetches the native binary now, so containers need no download at start.
+RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate \
+    && pnpm --version
 
 ##############################################
 # Stage 3: Shared PHP base (app / reverb / queue / scheduler all use this)
