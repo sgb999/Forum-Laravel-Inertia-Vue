@@ -167,3 +167,28 @@ jobs:
 
       - name: Run tests
         run: php artisan test tests/Browser --compact
+
+  docker-build:
+    # Draft runs use another name: a skipped job satisfies a required check of the same name.
+    name: ${{ github.event.pull_request.draft && format('docker-build {0} (draft)', matrix.target) || format('docker-build {0}', matrix.target) }}
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # production also builds the vendor and frontend stages.
+        target: [development, frontend-dev, browser, production]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/php/Dockerfile
+          target: ${{ matrix.target }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
