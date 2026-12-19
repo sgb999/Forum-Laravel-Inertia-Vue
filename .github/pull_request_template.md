@@ -5,6 +5,9 @@ Closes #
 ## Outcome
 <!-- What will be true for users/maintainers once this merges? -->
 
+## Design
+<!-- New page: link the approved Penpot design and add screenshots of the built page. Otherwise write N/A. -->
+
 ## What and why
 <!-- What changed, and why this approach. -->
 
