@@ -24,6 +24,7 @@ graphify-out
 opencode.json
 
 tests/Browser/Screenshots
+tests/Browser/Traces
 
 .kamal/secrets
 .kamal/secrets-common

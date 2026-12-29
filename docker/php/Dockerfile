@@ -158,10 +158,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends nodejs npm \
     && rm -rf /var/lib/apt/lists/* \
     && chmod +x /usr/local/bin/install-php-extensions \
-    && install-php-extensions pdo_sqlite pdo_pgsql mbstring sockets pcntl gd
+    && install-php-extensions pdo_sqlite pdo_pgsql mbstring sockets pcntl gd exif intl bcmath zip
 
 RUN npm install -g playwright@1.64.1 \
-    && PLAYWRIGHT_BROWSERS_PATH=/ms-playwright playwright install --with-deps chromium \
+    && PLAYWRIGHT_BROWSERS_PATH=/ms-playwright playwright install --with-deps chromium firefox webkit \
     && rm -rf /var/lib/apt/lists/*
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright

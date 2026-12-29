@@ -55,14 +55,19 @@ jobs:
             app.cache-from=type=gha,scope=development
             app.cache-to=type=gha,mode=max,scope=development
 
-      # The image's entrypoint installs Composer dependencies.
+      # A fallback vendor cache can be stale, and the entrypoint carries on if its own install fails.
+      - name: Install locked Composer dependencies
+        run: docker compose run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
+
       - name: Start the app image
         run: docker compose run --rm -T -e APP_KEY app php artisan about
 
       - name: Run tests
-        run: docker compose run --rm -T -e APP_KEY app php ./vendor/bin/pest --compact --testsuite=Unit,Feature
+        run: docker compose run --rm -T -e APP_KEY app php ./vendor/bin/pest --parallel --compact --testsuite=Unit,Feature
 
   postgres-lock:
+    # Draft runs use another name: a skipped job satisfies a required check of the same name.
+    name: ${{ github.event.pull_request.draft && 'postgres-lock (draft)' || 'postgres-lock' }}
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     permissions:
@@ -100,7 +105,10 @@ jobs:
             app.cache-from=type=gha,scope=development
             app.cache-to=type=gha,mode=max,scope=development
 
-      # The image's entrypoint installs Composer dependencies.
+      # A fallback vendor cache can be stale, and the entrypoint carries on if its own install fails.
+      - name: Install locked Composer dependencies
+        run: docker compose run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
+
       - name: Start the app image
         run: docker compose run --rm -T -e APP_KEY app php artisan about
 
@@ -109,11 +117,17 @@ jobs:
           docker compose run --rm -T -e APP_KEY -e DB_DATABASE=laravel -e DB_USERNAME=laravel -e DB_PASSWORD=secret \
             app php ./vendor/bin/pest --compact --configuration=phpunit.postgres-ci.xml tests/Feature/MigrateWithAdvisoryLockTest.php
 
-  browser:
-    # Draft runs use another name: a skipped job satisfies a required check of the same name.
-    name: ${{ github.event.pull_request.draft && 'browser (draft)' || 'browser' }}
+  browser-matrix:
+    name: browser (${{ matrix.browser }})
+    # A hung engine must not run for the 6 hour default.
+    timeout-minutes: 20
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Pest's names: chrome runs Chromium, safari runs WebKit.
+        browser: [chrome, firefox, safari]
     permissions:
       contents: read
     env:
@@ -147,15 +161,18 @@ jobs:
           set: |
             app.tags=laravel-app:dev
             app.cache-from=type=gha,scope=development
-            app.cache-to=type=gha,mode=max,scope=development
+            ${{ matrix.browser == 'chrome' && 'app.cache-to=type=gha,mode=max,scope=development' || '' }}
             vite.tags=laravel-vite
             vite.cache-from=type=gha,scope=frontend-dev
-            vite.cache-to=type=gha,mode=max,scope=frontend-dev
+            ${{ matrix.browser == 'chrome' && 'vite.cache-to=type=gha,mode=max,scope=frontend-dev' || '' }}
             browser.tags=laravel-browser
             browser.cache-from=type=gha,scope=browser
-            browser.cache-to=type=gha,mode=max,scope=browser
+            ${{ matrix.browser == 'chrome' && 'browser.cache-to=type=gha,mode=max,scope=browser' || '' }}
 
-      # The image's entrypoint installs Composer dependencies.
+      # A fallback vendor cache can be stale, and the entrypoint carries on if its own install fails.
+      - name: Install locked Composer dependencies
+        run: docker compose run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
+
       - name: Start the app image
         run: docker compose run --rm -T -e APP_KEY app php artisan about
 
@@ -167,7 +184,33 @@ jobs:
         run: |
           sudo chown -R "$(id -u):$(id -g)" storage bootstrap/cache vendor
           BROWSER_UID="$(id -u)" BROWSER_GID="$(id -g)" docker compose run --rm -T --no-deps -e APP_KEY \
-            browser php ./vendor/bin/pest tests/Browser --compact
+            browser php ./vendor/bin/pest tests/Browser --parallel --compact --trace --browser ${{ matrix.browser }}
+
+      - name: Save screenshots and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-failures-${{ matrix.browser }}
+          path: |
+            tests/Browser/Screenshots
+            tests/Browser/Traces
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The required check `browser`: it passes only when every browser passes.
+  browser:
+    # Draft runs use another name: a skipped job satisfies a required check of the same name.
+    name: ${{ github.event.pull_request.draft && 'browser (draft)' || 'browser' }}
+    # always(): if a browser fails this job must fail too, not skip (a skip counts as passed).
+    if: ${{ always() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    needs: [browser-matrix]
+    permissions: {}
+    steps:
+      - name: All browsers passed
+        env:
+          RESULT: ${{ needs.browser-matrix.result }}
+        run: test "$RESULT" = "success"
 
   production-image:
     # Draft runs use another name: a skipped job satisfies a required check of the same name.
