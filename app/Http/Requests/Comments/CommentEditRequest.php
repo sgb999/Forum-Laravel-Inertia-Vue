@@ -12,7 +12,7 @@ class CommentEditRequest extends FormRequest
     /**
      * Determine if the user is authorized to make this request.
      */
-    public function authorize(): bool
+    public function authorize() : bool
     {
         return $this->route('comment')->user_id === auth()->id();
     }
@@ -27,14 +27,14 @@ class CommentEditRequest extends FormRequest
         ];
     }
 
-    public function after(): array
+    public function after() : array
     {
         return [
             function (Validator $validator) {
                 if ($this->input('comment') === $this->route('comment')->comment) {
                     abort(304);
                 }
-            }
+            },
         ];
     }
 }

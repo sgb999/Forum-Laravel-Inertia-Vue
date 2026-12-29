@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Relations\{ HasMany, MorphMany, MorphOne };
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
-use Spatie\MediaLibrary\{ HasMedia, InteractsWithMedia };
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Spatie\MediaLibrary\{ HasMedia, InteractsWithMedia };
 
 #[Table(name: 'users')]
 #[Fillable(['name', 'username', 'email', 'password'])]
@@ -27,19 +27,11 @@ class User extends Authenticatable implements HasMedia
         'email_verified_at' => 'datetime',
     ];
 
-    /**
-     * @return HasMany
-     */
     public function post() : HasMany
     {
         return $this->hasMany(Post::class);
     }
 
-    /**
-     * @param Media|null $media
-     *
-     * @return void
-     */
     public function registerMediaConversions(?Media $media = null) : void
     {
         $this->addMediaConversion('thumb')
@@ -50,10 +42,8 @@ class User extends Authenticatable implements HasMedia
 
     /**
      * Return the profile picture associated with the user.
-     *
-     * @return MorphOne
      */
-    public function profilePicture(): MorphOne
+    public function profilePicture() : MorphOne
     {
         return $this->morphOne(Media::class, 'model')
             ->where('collection_name', '=', 'avatar')
@@ -64,10 +54,8 @@ class User extends Authenticatable implements HasMedia
 
     /**
      * Return the banner picture associated with the user.
-     *
-     * @return MorphOne
      */
-    public function bannerPicture(): MorphOne
+    public function bannerPicture() : MorphOne
     {
         return $this->morphOne(Media::class, 'model')
             ->where('collection_name', '=', 'banner')
@@ -78,10 +66,8 @@ class User extends Authenticatable implements HasMedia
 
     /**
      * Returns all media associated with the user.
-     *
-     * @return MorphMany
      */
-    public function getAllMedia(): MorphMany
+    public function getAllMedia() : MorphMany
     {
         return $this->morphMany(Media::class, 'model')
             ->whereIn('collection_name', ['avatar', 'banner']);
