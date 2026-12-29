@@ -12,7 +12,7 @@
         "axios": "^1.23.0",
         "laravel-echo": "^2.6.5",
         "laravel-vite-plugin": "^3.2.2",
-        "playwright": "1.64.1",
+        "playwright": "1.66.1",
         "pusher-js": "^8.6.0",
         "sass": "^1.109.0",
         "typescript": "^6.0.3",
