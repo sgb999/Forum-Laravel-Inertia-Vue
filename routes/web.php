@@ -44,7 +44,6 @@ Route::middleware('guest')->group(function () {
 */
 
 Route::middleware('auth:sanctum')->group(function () {
-
     // Auth
     Route::post('/log-out', [UserController::class, 'logOutMethod'])->name('logout');
 
