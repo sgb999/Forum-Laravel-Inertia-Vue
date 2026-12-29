@@ -1,0 +1,24 @@
+name: New page
+description: A new page that needs an approved design before it is built.
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: Who is this page for, and what can they do once it exists?
+    validations:
+      required: true
+  - type: textarea
+    id: contents
+    attributes:
+      label: What the page needs
+      description: Content, actions and states (empty, loading, error), plus anything out of scope.
+    validations:
+      required: true
+  - type: input
+    id: design
+    attributes:
+      label: Penpot design link
+      description: Leave blank when opening. Iris adds it once the design is started. Building starts after Liam approves the design.
+    validations:
+      required: false
