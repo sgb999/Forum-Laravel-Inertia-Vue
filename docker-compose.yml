@@ -66,8 +66,14 @@ services:
         environment:
             DB_HOST: 127.0.0.1
             DB_PORT: ${FORWARD_DB_PORT:-5432}
+            # Own view cache: the app container owns the one in storage/, and
+            # touch() fails on files owned by another user.
+            VIEW_COMPILED_PATH: /tmp/views
         network_mode: host
-        user: "${BROWSER_UID:-1000}:${BROWSER_GID:-1000}"
+        # Primary group 82 (www-data) matches the entrypoint's chown of
+        # storage/ and bootstrap/cache, so tests can write logs/cache
+        # there despite the bind mount; BROWSER_UID stays the host user.
+        user: "${BROWSER_UID:-1000}:${BROWSER_GID:-82}"
         working_dir: /var/www/html
         volumes:
             - .:/var/www/html

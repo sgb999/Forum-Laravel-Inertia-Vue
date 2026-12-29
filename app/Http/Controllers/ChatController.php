@@ -17,10 +17,7 @@ use function array_merge;
 
 class ChatController extends Controller
 {
-
     /**
-     * @param int $id
-     *
      * @return Response|ResponseFactory
      */
     public function index(int $id) : Response|ResponseFactory
@@ -54,8 +51,6 @@ class ChatController extends Controller
     }
 
     /**
-     * @param User $user
-     *
      * @return Response|ResponseFactory
      */
     public function store(User $user) : Response|ResponseFactory
@@ -87,8 +82,7 @@ class ChatController extends Controller
             ->where('chats.user_id_2', '=', auth()->id())
             ->select('users.username', 'users.id')
             ->get()
-            ->toArray())
-            ]
-        );
+            ->toArray()),
+        ]);
     }
 }

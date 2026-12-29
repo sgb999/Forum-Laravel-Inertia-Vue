@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\{Auth, DB, Hash};
 use Inertia\{ Inertia, Response, ResponseFactory};
 use Throwable;
 
+use function array_filter;
+
 class UserController extends Controller
 {
     public function login(UserLoginRequest $request) : RedirectResponse
@@ -41,7 +43,9 @@ class UserController extends Controller
                 'password' => Hash::make($validated['password']),
             ]);
 
-            if (!empty($validated['avatar'])) $user->addMediaFromRequest('avatar')->toMediaCollection('avatar');
+            if (! empty($validated['avatar'])) {
+                $user->addMediaFromRequest('avatar')->toMediaCollection('avatar');
+            }
         });
 
         auth()->attempt($request->only('email', 'password'));
@@ -52,25 +56,21 @@ class UserController extends Controller
     /**
      * Load user data once and defer the posts
      *
-     * @param User $user
-     * @param PostFilterRequest $request
-     *
      * @return Response|ResponseFactory
-     *
      * @throws Throwable
      */
     public function profile(User $user, PostFilterRequest $request) : Response|ResponseFactory
     {
         return inertia('user/Profile', [
-                'user' => Inertia::once(function () use ($user) {
+            'user'  => Inertia::once(function () use ($user) {
                     $user->load(['profilePicture', 'bannerPicture']);
                     unset($user->name, $user->email, $user->created_at, $user->updated_at);
 
                     return $user->toResource();
-                }),
-                'posts' => Inertia::defer(function () use ($request, $user) {
+            }),
+            'posts' => Inertia::defer(function () use ($request, $user) {
                     return PostController::getFilteredPosts($request->merge(['user_id' => $user->id]));
-                })
+            }),
         ]);
     }
 
@@ -89,11 +89,6 @@ class UserController extends Controller
     }
 
     /**
-     * @param User $user
-     * @param UserEditRequest $request
-     *
-     * @return RedirectResponse
-     *
      * @throws Throwable
      */
     public function updateProfile(User $user, UserEditRequest $request) : RedirectResponse
@@ -102,16 +97,18 @@ class UserController extends Controller
         $validated = array_filter($request->validated());
         DB::transaction(function () use ($validated, $user) {
             foreach (['avatar', 'banner'] as $collection) {
-                if (!isset($validated[$collection])) continue;
+                if (! isset($validated[$collection])) {
+                    continue;
+                }
                 $user->clearMediaCollection($collection);
                 $user->addMediaFromRequest($collection)->toMediaCollection($collection);
             }
 
             // Update remaining profile fields
-            if (!empty($validated['password'])) {
+            if (! empty($validated['password'])) {
                 $validated['password'] = Hash::make($validated['password']);
             }
-            if (!empty($validated)) {
+            if (! empty($validated)) {
                 $user->update($validated);
             }
         });
@@ -119,11 +116,6 @@ class UserController extends Controller
         return back();
     }
 
-    /**
-     * @param User $user
-     *
-     * @return RedirectResponse
-     */
     public function destroy(User $user) : RedirectResponse
     {
         abort_unless($user->id === auth()->id(), 403);
@@ -132,11 +124,6 @@ class UserController extends Controller
         return back();
     }
 
-    /**
-     * @param Request $request
-     *
-     * @return RedirectResponse
-     */
     public function logOutMethod(Request $request) : RedirectResponse
     {
         Auth::guard('web')->logout();

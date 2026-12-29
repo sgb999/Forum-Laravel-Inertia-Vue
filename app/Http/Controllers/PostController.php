@@ -13,22 +13,20 @@ use Inertia\Inertia;
 use Inertia\{Response, ResponseFactory};
 use Throwable;
 
+use function array_merge;
+
 class PostController extends Controller
 {
-
     /**
-     * @param Post $post
-     *
      * @return Response|ResponseFactory
-     *
      * @throws Throwable
      */
-    public function index(Post $post): Response|ResponseFactory
+    public function index(Post $post) : Response|ResponseFactory
     {
         return inertia('post/Index', [
-            'post' => Inertia::once(function () use ($post) {
+            'post'     => Inertia::once(function () use ($post) {
                 $post->load([
-                    'user' => fn ($query) => $query->with('profilePicture')->select(['id', 'username'])
+                    'user' => fn ($query) => $query->with('profilePicture')->select(['id', 'username']),
                 ]);
                 unset($post->updated_at);
 
@@ -41,37 +39,32 @@ class PostController extends Controller
                     ->orderBy('created_at', 'DESC')
                     ->paginate(10)
                     ->toResourceCollection();
-            })
+            }),
         ]);
     }
 
     /**
-     * @param PostFilterRequest $request
-     *
      * @return Response|ResponseFactory
-     *
      * @throws Throwable
      */
-    public function show(PostFilterRequest $request): Response|ResponseFactory
+    public function show(PostFilterRequest $request) : Response|ResponseFactory
     {
         return inertia('post/Show', ['posts' => $this->getFilteredPosts($request)]);
     }
 
     /**
-     * @param PostFilterRequest $request
-     *
-     * @return ResourceCollection
-     *
      * @throws Throwable
      */
-    public static function getFilteredPosts(PostFilterRequest $request): ResourceCollection
+    public static function getFilteredPosts(PostFilterRequest $request) : ResourceCollection
     {
         $query = Post::with('user:id,username', 'category:id,name')
             ->select('id', 'title', 'user_id', 'category_id', 'created_at')
             ->orderByDesc('created_at');
 
         foreach ($request->allowedFilters() as $param => $scope) {
-            if ($param === 'limit') continue;
+            if ($param === 'limit') {
+                continue;
+            }
             $query->when($request->$param, fn ($q) => $scope($q, $request->$param));
         }
 
@@ -81,37 +74,24 @@ class PostController extends Controller
     }
 
     /**
-     * @param Post|null $post
-     *
      * @return Response|ResponseFactory
      */
     public function postPage(?Post $post) : Response|ResponseFactory
     {
         return inertia('post/Upsert', [
             'post'       => $post ? new PostResource($post?->load('category:id')) : null,
-            'categories' => Category::select(['id', 'name'])->get()->toArray()]
-        );
+            'categories' => Category::select(['id', 'name'])->get()->toArray(),
+        ]);
     }
 
-    /**
-     * @param Post|null $post
-     * @param PostStoreRequest $request
-     *
-     * @return RedirectResponse
-     */
     public function upsert(?Post $post, PostStoreRequest $request) : RedirectResponse
     {
-        $validated  = $request->validated();
-        $post       = Post::updateOrCreate(['id' => $post?->id], array_merge($validated, ['user_id' => auth()->id()]));
+        $validated = $request->validated();
+        $post      = Post::updateOrCreate(['id' => $post?->id], array_merge($validated, ['user_id' => auth()->id()]));
 
         return redirect()->route('post.index', $post->id);
     }
 
-    /**
-     * @param Post $post
-     *
-     * @return RedirectResponse
-     */
     public function destroy(Post $post) : RedirectResponse
     {
         abort_unless($post->user_id === auth()->id(), 403);
