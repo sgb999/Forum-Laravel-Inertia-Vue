@@ -29,93 +29,45 @@ jobs:
         run: ruby .kamal/validate_env.rb
 
       - name: Prepare environment
-        run: sed 's/^DB_PASSWORD=$/DB_PASSWORD=secret/' .env.example > .env
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v6
-        with:
-          path: vendor/
-          key: composer-docker-${{ hashFiles('composer.lock', 'docker/php/Dockerfile') }}
-          restore-keys: |
-            composer-docker-
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build the images
-        uses: docker/bake-action@v7
-        with:
-          # The checkout, not the Git ref the action reads by default.
-          source: .
-          files: docker-compose.yml
-          targets: app
-          load: true
-          set: |
-            app.tags=laravel-app:dev
-            app.cache-from=type=gha,scope=development
-            app.cache-to=type=gha,mode=max,scope=development
-
-      # A fallback vendor cache can be stale, and the entrypoint carries on if its own install fails.
-      - name: Install locked Composer dependencies
-        run: docker compose run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
-
-      - name: Start the app image
-        run: docker compose run --rm -T -e APP_KEY app php artisan about
-
-      - name: Run tests
-        run: docker compose run --rm -T -e APP_KEY app php ./vendor/bin/pest --parallel --compact --testsuite=Unit,Feature
-
-  postgres-lock:
-    # Draft runs use another name: a skipped job satisfies a required check of the same name.
-    name: ${{ github.event.pull_request.draft && 'postgres-lock (draft)' || 'postgres-lock' }}
-    if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      APP_KEY: base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Prepare environment
-        run: sed 's/^DB_PASSWORD=$/DB_PASSWORD=secret/' .env.example > .env
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v6
-        with:
-          path: vendor/
-          key: composer-docker-${{ hashFiles('composer.lock', 'docker/php/Dockerfile') }}
-          restore-keys: |
-            composer-docker-
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build the images
-        uses: docker/bake-action@v7
-        with:
-          # The checkout, not the Git ref the action reads by default.
-          source: .
-          files: docker-compose.yml
-          targets: app
-          load: true
-          set: |
-            app.tags=laravel-app:dev
-            app.cache-from=type=gha,scope=development
-            app.cache-to=type=gha,mode=max,scope=development
-
-      # A fallback vendor cache can be stale, and the entrypoint carries on if its own install fails.
-      - name: Install locked Composer dependencies
-        run: docker compose run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
-
-      - name: Start the app image
-        run: docker compose run --rm -T -e APP_KEY app php artisan about
-
-      - name: Run migrate:owned advisory lock test on PostgreSQL
         run: |
-          docker compose run --rm -T -e APP_KEY -e DB_DATABASE=laravel -e DB_USERNAME=laravel -e DB_PASSWORD=secret \
-            app php ./vendor/bin/pest --compact --configuration=phpunit.postgres-ci.xml tests/Feature/MigrateWithAdvisoryLockTest.php
+          sed 's/^DB_PASSWORD=$/DB_PASSWORD=secret/' .env.example > .env
+          echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> "$GITHUB_ENV"
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v6
+        with:
+          path: vendor/
+          key: composer-docker-${{ hashFiles('composer.lock', 'docker/php/Dockerfile') }}
+          restore-keys: |
+            composer-docker-
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the images
+        uses: docker/bake-action@v7
+        with:
+          # The checkout, not the Git ref the action reads by default.
+          source: .
+          files: docker-compose.yml
+          targets: app
+          load: true
+          set: |
+            app.tags=laravel-app:dev
+            app.cache-from=type=gha,scope=development
+            app.cache-to=type=gha,mode=max,scope=development
+
+      # A fallback vendor cache can be stale, and the entrypoint carries on if its own install fails.
+      - name: Install locked Composer dependencies
+        run: docker compose run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
+
+      - name: Start the app image
+        run: docker compose run --rm -T --no-deps -e APP_KEY app php artisan about
+
+      # tests/bootstrap.php starts the PostgreSQL, Valkey and RustFS test
+      # containers itself; no Compose database service is needed here.
+      - name: Run tests
+        run: docker compose run --rm -T --no-deps -e APP_KEY app php ./vendor/bin/pest --parallel --compact --testsuite=Unit,Feature
 
   browser-matrix:
     name: browser (${{ matrix.browser }})
@@ -137,7 +89,9 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Prepare environment
-        run: sed 's/^DB_PASSWORD=$/DB_PASSWORD=secret/' .env.example > .env
+        run: |
+          sed 's/^DB_PASSWORD=$/DB_PASSWORD=secret/' .env.example > .env
+          echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> "$GITHUB_ENV"
 
       - name: Cache Composer dependencies
         uses: actions/cache@v6
@@ -174,7 +128,7 @@ jobs:
         run: docker compose run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
 
       - name: Start the app image
-        run: docker compose run --rm -T -e APP_KEY app php artisan about
+        run: docker compose run --rm -T --no-deps -e APP_KEY app php artisan about
 
       - name: Build assets
         run: docker compose run --rm -T --no-deps vite sh -c 'pnpm install --frozen-lockfile && pnpm run build'
@@ -268,11 +222,11 @@ jobs:
     if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     permissions: {}
-    needs: [unit-feature, postgres-lock, browser, production-image]
+    needs: [unit-feature, browser, production-image]
     steps:
       - name: All test suites passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "unit-feature, postgres-lock, browser and production-image: $RESULTS"
-          test "$RESULTS" = "success success success success"
+          echo "unit-feature, browser and production-image: $RESULTS"
+          test "$RESULTS" = "success success success"

@@ -93,6 +93,7 @@ RUN chmod +x /usr/local/bin/install-php-extensions && \
         intl \
         zip \
         opcache \
+        redis \
         sockets
 
 WORKDIR /var/www/html
@@ -111,6 +112,10 @@ CMD ["php-fpm"]
 FROM base AS development
 
 ENV APP_ENV=local
+# Match www-data to the host user so bind-mounted files stay writable
+ARG UID=1000
+ARG GID=1000
+RUN sed -i -E "s/^(www-data:[^:]*):[0-9]+:[0-9]+:/\1:${UID}:${GID}:/" /etc/passwd && sed -i -E "s/^(www-data:[^:]*):[0-9]+:/\1:${GID}:/" /etc/group
 
 RUN install-php-extensions xdebug pcov
 COPY docker/php/xdebug.ini /usr/local/etc/php/conf.d/99-xdebug.ini
@@ -158,7 +163,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends nodejs npm \
     && rm -rf /var/lib/apt/lists/* \
     && chmod +x /usr/local/bin/install-php-extensions \
-    && install-php-extensions pdo_sqlite pdo_pgsql mbstring sockets pcntl gd exif intl bcmath zip
+    && install-php-extensions pdo_sqlite pdo_pgsql mbstring sockets pcntl gd exif intl bcmath zip redis
 
 RUN npm install -g playwright@1.64.1 \
     && PLAYWRIGHT_BROWSERS_PATH=/ms-playwright playwright install --with-deps chromium firefox webkit \

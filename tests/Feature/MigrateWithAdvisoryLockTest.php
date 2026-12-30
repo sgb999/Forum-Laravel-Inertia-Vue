@@ -3,14 +3,8 @@
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
-// Postgres-only: advisory locks don't exist on the sqlite connection the rest
-// of the suite runs on (see phpunit.xml), so this needs DB_CONNECTION=pgsql
-// pointed at a real Postgres (e.g. `docker compose up postgres` locally).
-beforeEach(function () {
-    if (DB::connection()->getDriverName() !== 'pgsql') {
-        $this->markTestSkipped('migrate:owned locking is Postgres-specific; the active connection is not pgsql.');
-    }
-});
+// Postgres-only: advisory locks don't exist on other connections. The whole
+// suite runs against a real PostgreSQL Testcontainer (see tests/bootstrap.php).
 
 test('migrate:owned waits for another session holding the lock, then fails after the configured timeout', function () {
     // Must match MigrateWithAdvisoryLock::LOCK_KEY.
