@@ -34,14 +34,12 @@ FROM node:26-alpine AS frontend
 WORKDIR /app
 # Vite inlines these into the built JS at compile time (see resources/js/echo.ts).
 # Only public Reverb connection details - never pass REVERB_APP_SECRET here.
+# ARGs only, no ENV: the values are needed by the RUN below, and an ENV would
+# persist them in the image config after the build.
 ARG VITE_REVERB_APP_KEY
 ARG VITE_REVERB_HOST
 ARG VITE_REVERB_PORT
 ARG VITE_REVERB_SCHEME
-ENV VITE_REVERB_APP_KEY=${VITE_REVERB_APP_KEY} \
-    VITE_REVERB_HOST=${VITE_REVERB_HOST} \
-    VITE_REVERB_PORT=${VITE_REVERB_PORT} \
-    VITE_REVERB_SCHEME=${VITE_REVERB_SCHEME}
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
