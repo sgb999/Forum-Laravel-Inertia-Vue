@@ -57,6 +57,10 @@ if [ -f public/hot ] && ! vite_reachable; then
     fi
 fi
 
+# Testcontainers needs the Docker socket; the browser container runs as the
+# host user, so it must be added to the socket's group.
+export DOCKER_GID="${DOCKER_GID:-$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 0)}"
+
 echo "Running the test suite before push..."
 
 if ! "$DOCKER_BIN" compose run --rm browser php ./vendor/bin/pest tests/Unit tests/Feature tests/Browser --compact; then
