@@ -72,6 +72,9 @@ services:
             # Own view cache: the app container owns the one in storage/, and
             # touch() fails on files owned by another user.
             VIEW_COMPILED_PATH: /tmp/views
+            # Firefox needs a writable HOME to find its profile folder; with
+            # no HOME set, uid 1000 falls back to / and every launch fails.
+            HOME: /tmp
         network_mode: host
         # Primary group 82 (www-data) matches the entrypoint's chown of
         # storage/ and bootstrap/cache, so tests can write logs/cache
