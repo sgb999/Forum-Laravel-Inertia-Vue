@@ -65,7 +65,8 @@ app_serves_checkout() {
 host_can_run() {
     command -v php >/dev/null 2>&1 && [ -x vendor/bin/pest ] &&
         php vendor/composer/platform_check.php >/dev/null 2>&1 &&
-        [ -w storage/logs ]
+        [ -w storage/logs ] &&
+        docker info >/dev/null 2>&1
 }
 
 environment="${PRE_PUSH_ENV:-}"
@@ -110,9 +111,10 @@ mkdir -p "$git_common/pest-tia"
 mounts=(-v "$PWD:$PWD" -v "$git_common/pest-tia:/tmp/.pest")
 case "$git_common/" in "$PWD/"*) ;; *) mounts+=(-v "$git_common:$git_common") ;; esac
 
-# Group 82 (www-data) owns storage/ and bootstrap/cache once the Compose
-# entrypoint has run. Own view cache: touch() fails on compiled views owned by
-# another user. --init lets Ctrl-C stop the tests.
+# Keep group 82 for any storage still owned by the old www-data group
+# (the development image now remaps www-data to the host uid/gid). Own
+# view cache: touch() fails on compiled views owned by another user.
+# --init lets Ctrl-C stop the tests.
 run() {
     # Testcontainers (tests/bootstrap.php) starts the test services on the
     # host's Docker, so the one-off container needs the socket and a way

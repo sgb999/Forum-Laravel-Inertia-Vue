@@ -4,6 +4,9 @@ x-app-build: &app-build
     context: .
     dockerfile: docker/php/Dockerfile
     target: development
+    args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
 
 x-app-image: &app-image laravel-app:dev
 
@@ -18,22 +21,12 @@ services:
         build: *app-build
         image: *app-image
         <<: *app-env
-        # Testcontainers (tests/bootstrap.php) starts the test services on the
-        # host's Docker; the socket gives this container control of Docker.
-        group_add:
-            - "${DOCKER_GID:-0}"
-        environment:
-            DB_HOST: ${COMPOSE_DB_HOST:-postgres}
-            TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
         volumes:
             - .:/var/www/html
-            - /var/run/docker.sock:/var/run/docker.sock
         command: php-fpm
         depends_on:
             postgres:
                 condition: service_healthy
-        extra_hosts:
-            - "host.docker.internal:host-gateway"
         networks: [laravel]
 
     nginx:
@@ -86,13 +79,11 @@ services:
         user: "${BROWSER_UID:-1000}:${BROWSER_GID:-82}"
         working_dir: /var/www/html
         # Testcontainers (tests/bootstrap.php) starts the test services on the
-        # host's Docker. Host networking means the mapped ports are already
-        # reachable on 127.0.0.1, so no TESTCONTAINERS_HOST_OVERRIDE here.
-        group_add:
-            - "${DOCKER_GID:-0}"
+        # host's Docker; the socket is added by docker-compose.test.yml.
+        # Host networking means the mapped ports are already reachable on
+        # 127.0.0.1, so no TESTCONTAINERS_HOST_OVERRIDE here.
         volumes:
             - .:/var/www/html
-            - /var/run/docker.sock:/var/run/docker.sock
         profiles: [testing]
 
     # Postgres 18 is the database and also the cache, session and queue store.

@@ -15,6 +15,8 @@ jobs:
   unit-feature:
     # Draft runs use another name: a skipped job satisfies a required check of the same name.
     name: ${{ github.event.pull_request.draft && 'unit-feature (draft)' || 'unit-feature' }}
+    # A hung container pull or testcontainers start must not run for the 6 hour default.
+    timeout-minutes: 30
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     permissions:
@@ -59,15 +61,15 @@ jobs:
 
       # A fallback vendor cache can be stale, and the entrypoint carries on if its own install fails.
       - name: Install locked Composer dependencies
-        run: docker compose run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
 
       - name: Start the app image
-        run: docker compose run --rm -T --no-deps -e APP_KEY app php artisan about
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm -T --no-deps -e APP_KEY app php artisan about
 
       # tests/bootstrap.php starts the PostgreSQL, Valkey and RustFS test
       # containers itself; no Compose database service is needed here.
       - name: Run tests
-        run: docker compose run --rm -T --no-deps -e APP_KEY app php ./vendor/bin/pest --parallel --compact --testsuite=Unit,Feature
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm -T --no-deps -e APP_KEY app php ./vendor/bin/pest --parallel --compact --testsuite=Unit,Feature
 
   browser-matrix:
     name: browser (${{ matrix.browser }})
@@ -125,19 +127,19 @@ jobs:
 
       # A fallback vendor cache can be stale, and the entrypoint carries on if its own install fails.
       - name: Install locked Composer dependencies
-        run: docker compose run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm -T --no-deps -e APP_KEY --entrypoint composer app install --no-interaction --prefer-dist --no-progress
 
       - name: Start the app image
-        run: docker compose run --rm -T --no-deps -e APP_KEY app php artisan about
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm -T --no-deps -e APP_KEY app php artisan about
 
       - name: Build assets
-        run: docker compose run --rm -T --no-deps vite sh -c 'pnpm install --frozen-lockfile && pnpm run build'
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm -T --no-deps vite sh -c 'pnpm install --frozen-lockfile && pnpm run build'
 
       # The app image runs as root and leaves root-owned files behind; the browser image runs as the runner's user.
       - name: Run tests
         run: |
           sudo chown -R "$(id -u):$(id -g)" storage bootstrap/cache vendor
-          BROWSER_UID="$(id -u)" BROWSER_GID="$(id -g)" docker compose run --rm -T --no-deps -e APP_KEY \
+          BROWSER_UID="$(id -u)" BROWSER_GID="$(id -g)" docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm -T --no-deps -e APP_KEY \
             browser php ./vendor/bin/pest tests/Browser --parallel --compact --trace --browser ${{ matrix.browser }}
 
       - name: Save screenshots and traces
@@ -169,6 +171,8 @@ jobs:
   production-image:
     # Draft runs use another name: a skipped job satisfies a required check of the same name.
     name: ${{ github.event.pull_request.draft && 'production-image (draft)' || 'production-image' }}
+    # A hung image build or smoke test must not run for the 6 hour default.
+    timeout-minutes: 30
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     permissions:

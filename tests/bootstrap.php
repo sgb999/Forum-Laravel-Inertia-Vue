@@ -30,6 +30,11 @@ use Testcontainers\Wait\WaitForHttp;
         }
     }
 
+    if (! getenv('DOCKER_HOST') && ! file_exists('/var/run/docker.sock')) {
+        fwrite(STDERR, "Tests need Docker: the suite starts PostgreSQL, Valkey and RustFS containers with Testcontainers (tests/bootstrap.php), but no Docker socket or DOCKER_HOST was found. Start Docker and retry.\n");
+        exit(1);
+    }
+
     // Port 0 lets Docker pick a free one; the library's own random pick can already be taken.
     $portZero = new class implements PortGenerator
     {
@@ -78,8 +83,8 @@ use Testcontainers\Wait\WaitForHttp;
 
     $valkey = (new GenericContainer('valkey/valkey:8-alpine'))
         ->withExposedPorts(6379)
-        // One Valkey database per parallel worker (see Tests\TestCase).
-        ->withCommand(['valkey-server', '--databases', '64'])
+        // Two Valkey databases per parallel worker: default and cache (see Tests\TestCase).
+        ->withCommand(['valkey-server', '--databases', '128'])
         ->withPortGenerator($portZero)
         ->withName($valkeyName)
         ->withAutoRemove(true)
@@ -93,7 +98,7 @@ use Testcontainers\Wait\WaitForHttp;
     $rustfsAccessKey = 'forum_test';
     $rustfsSecretKey = bin2hex(random_bytes(16));
 
-    $rustfs = (new GenericContainer('rustfs/rustfs:latest'))
+    $rustfs = (new GenericContainer('rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c'))
         ->withExposedPorts(9000)
         ->withEnvironment([
             'RUSTFS_VOLUMES' => '/data',

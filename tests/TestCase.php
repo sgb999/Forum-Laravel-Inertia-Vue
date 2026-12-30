@@ -17,11 +17,12 @@ abstract class TestCase extends BaseTestCase
     public function createApplication()
     {
         // Cache and sessions live in Valkey, which is shared by every test.
-        // Give each parallel worker its own Valkey database (TEST_TOKEN is
-        // set by paratest), before the app boots and reads the config.
-        $database = ((int) (getenv('TEST_TOKEN') ?: 0)) % 64;
+        // Give each parallel worker its own Valkey database for the default
+        // and cache connections (TEST_TOKEN is set by paratest), before the
+        // app boots and reads the config.
+        $token = (int) (getenv('TEST_TOKEN') ?: 0);
 
-        foreach (['REDIS_DB' => $database, 'REDIS_CACHE_DB' => $database] as $name => $value) {
+        foreach (['REDIS_DB' => ($token * 2) % 128, 'REDIS_CACHE_DB' => ($token * 2 + 1) % 128] as $name => $value) {
             putenv("{$name}={$value}");
             $_ENV[$name] = $_SERVER[$name] = (string) $value;
         }
