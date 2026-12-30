@@ -22,7 +22,7 @@ class CommentStoreRequest extends FormRequest
     public function rules() : array
     {
         return [
-            'comment' => ['required', 'string', 'min:4']
+            'comment' => ['required', 'string', 'min:4'],
         ];
     }
 }

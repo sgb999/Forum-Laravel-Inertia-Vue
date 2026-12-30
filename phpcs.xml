@@ -18,6 +18,9 @@
 	<file>app/Models</file>
     <file>routes</file>    
     <!-- Include all rules from the Zend Coding Standard -->
-    <rule ref="OpsWayStrictPSR12CodingStandard"/>
+    <rule ref="OpsWayStrictPSR12CodingStandard">
+        <!-- Misses imports used only by attributes such as #[Fillable], and the fixer deletes them -->
+        <exclude name="WebimpressCodingStandard.Namespaces.UnusedUseStatement"/>
+    </rule>
     <rule ref="SlevomatCodingStandard.Namespaces.ReferenceUsedNamesOnly"/>
 </ruleset>

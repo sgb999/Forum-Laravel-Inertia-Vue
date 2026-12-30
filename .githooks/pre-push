@@ -1,8 +1,24 @@
 #!/usr/bin/env bash
 
-# Runs the full Pest suite (unit, feature, browser) before every push.
-# Bypass only when unavoidable: git push --no-verify, or set SKIP_PRE_PUSH=1
-# (useful for sandboxed GUI clients that cannot reach the Docker daemon).
+# Runs Pest with test impact analysis (--tia) before every push: only the tests
+# affected by your changes run. Nothing else runs here; GitHub Actions runs the
+# full suite, browser tests and the other checks once the pull request is marked
+# ready for review (draft pull requests skip them).
+#
+# This is a working-tree check: it tests the files in this checkout, including
+# uncommitted changes, not necessarily the commits being pushed.
+#
+# Docker: used when the Compose "app" container is running from this checkout,
+#         or when the host cannot run the project. Tests run in a one-off
+#         container from the "development" image, as your user, so they leave
+#         no root-owned files behind. No running stack is needed.
+# Host:   used otherwise. Needs PHP, installed Composer dependencies and a
+#         writable storage/ (the Compose entrypoint takes ownership of it).
+# Bots:   OpenMausBot shells (OMB_DATA_DIR set) always use Docker.
+#
+# Force one with PRE_PUSH_ENV=docker or PRE_PUSH_ENV=host.
+# Enable once per clone: git config core.hooksPath .githooks
+# Bypass only when unavoidable: git push --no-verify, or SKIP_PRE_PUSH=1.
 
 set -euo pipefail
 
@@ -11,59 +27,125 @@ if [ "${SKIP_PRE_PUSH:-}" = "1" ]; then
     exit 0
 fi
 
-# Resolve the docker CLI even if the caller's PATH doesn't include it
-# (GUI clients such as Flatpak apps may have a reduced PATH).
-DOCKER_BIN=""
-for candidate in /usr/local/bin/docker /usr/bin/docker; do
-    if [ -x "$candidate" ]; then
-        DOCKER_BIN="$candidate"
-        break
-    fi
-done
-
-if [ -z "$DOCKER_BIN" ] && command -v docker >/dev/null 2>&1; then
-    DOCKER_BIN="$(command -v docker)"
-fi
-
-if [ -z "$DOCKER_BIN" ]; then
-    echo "Docker CLI not found (checked PATH, /usr/local/bin and /usr/bin). Is Docker installed?" >&2
+abort() {
+    printf '%s\n' "$@" "Push aborted (use git push --no-verify to bypass)." >&2
     exit 1
-fi
-
-if ! "$DOCKER_BIN" info >/dev/null 2>&1; then
-    echo "Cannot reach the Docker daemon via $DOCKER_BIN. The daemon may be stopped," >&2
-    echo "(start it with 'systemctl start docker'), or this environment (e.g. a sandboxed" >&2
-    echo "GUI client) cannot access /var/run/docker.sock." >&2
-    exit 1
-fi
-
-vite_reachable() {
-    curl -s -o /dev/null http://localhost:5173/@vite/client
 }
 
-if [ -f public/hot ] && ! vite_reachable; then
-    echo "Vite is not running; starting it for the browser tests..."
+cd "$(git rev-parse --show-toplevel)"
 
-    "$DOCKER_BIN" compose up -d vite >/dev/null
+# Flatpak clients (e.g. GitFourchette) sandbox away the host's PHP and Docker,
+# so run this hook again on the host. The sandbox's environment is not
+# forwarded: its GIT_* paths would break host tools.
+if [ -f /.flatpak-info ]; then
+    exec flatpak-spawn --host --watch-bus --directory="$PWD" \
+        --env=PRE_PUSH_ENV="${PRE_PUSH_ENV:-}" "$PWD/.githooks/pre-push" "$@"
+fi
 
-    for _ in $(seq 1 30); do
-        vite_reachable && break
-        sleep 1
-    done
+# GUI clients may have a reduced PATH, so add the Docker CLI and Flock's shims.
+PATH="$PATH:/usr/local/bin:/usr/bin"
+if [ -d "$HOME/.local/share/flock/bin" ]; then
+    PATH="$HOME/.local/share/flock/bin:$PATH"
+fi
 
-    if ! vite_reachable; then
-        echo "Vite did not become reachable on :5173. Push aborted." >&2
-        exit 1
+PEST=(./vendor/bin/pest --tia --compact)
+
+# Throwaway key, the same one CI uses; it only needs to exist for the tests.
+export APP_KEY="${APP_KEY:-base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}"
+
+# True when the running app container was started from this checkout. The
+# Compose project name is fixed, so another worktree's container matches too.
+app_serves_checkout() {
+    local id
+    id="$(docker compose ps --status running -q app 2>/dev/null || true)"
+    [ -n "$id" ] &&
+        [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$id")" -ef "$PWD" ]
+}
+
+host_can_run() {
+    command -v php >/dev/null 2>&1 && [ -x vendor/bin/pest ] &&
+        php vendor/composer/platform_check.php >/dev/null 2>&1 &&
+        [ -w storage/logs ]
+}
+
+environment="${PRE_PUSH_ENV:-}"
+if [ -n "${OMB_DATA_DIR:-}" ]; then
+    environment=docker
+elif [ -z "$environment" ]; then
+    if app_serves_checkout || ! host_can_run; then environment=docker; else environment=host; fi
+fi
+
+# A cached config would override phpunit.xml and wipe the development database,
+# so both branches clear it before testing.
+case "$environment" in
+    host)
+        host_can_run ||
+            abort "The host cannot run the tests (PHP, vendor/ or storage/ permissions). Use PRE_PUSH_ENV=docker."
+
+        echo "Running Pest --tia on the host..."
+        php artisan config:clear
+        php "${PEST[@]}" || abort "Tests failed."
+        exit 0
+        ;;
+    docker) ;;
+    *)
+        abort "PRE_PUSH_ENV must be 'docker' or 'host', not '$environment'."
+        ;;
+esac
+
+docker info >/dev/null 2>&1 ||
+    abort "Cannot reach the Docker daemon. Start it, or run 'composer install' with PHP installed."
+
+# A separate tag, so a worktree on another branch leaves Compose's image alone.
+# Unchanged layers are cached.
+IMAGE=laravel-app:pre-push
+docker build -q --target development -t "$IMAGE" -f docker/php/Dockerfile . >/dev/null ||
+    docker image inspect "$IMAGE" >/dev/null 2>&1 ||
+    abort "Could not build $IMAGE."
+
+# A linked worktree's .git points into the main repository's .git, so mount that
+# too. Pest keeps its TIA cache in $HOME/.pest; keep it between runs.
+git_common="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
+mkdir -p "$git_common/pest-tia"
+mounts=(-v "$PWD:$PWD" -v "$git_common/pest-tia:/tmp/.pest")
+case "$git_common/" in "$PWD/"*) ;; *) mounts+=(-v "$git_common:$git_common") ;; esac
+
+# Group 82 (www-data) owns storage/ and bootstrap/cache once the Compose
+# entrypoint has run. Own view cache: touch() fails on compiled views owned by
+# another user. --init lets Ctrl-C stop the tests.
+run() {
+    # Testcontainers (tests/bootstrap.php) starts the test services on the
+    # host's Docker, so the one-off container needs the socket and a way
+    # back to the host's published ports.
+    docker run --rm -i --init "${mounts[@]}" -w "$PWD" \
+        --user "$(id -u):$(id -g)" --group-add 82 \
+        --group-add "$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 0)" \
+        -v /var/run/docker.sock:/var/run/docker.sock \
+        --add-host host.docker.internal:host-gateway \
+        -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal \
+        -e HOME=/tmp -e APP_KEY -e VIEW_COMPILED_PATH=/tmp/views \
+        -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e "GIT_CONFIG_VALUE_0=*" \
+        --entrypoint "$1" "$IMAGE" "${@:2}" </dev/null
+}
+
+# Without .env every test raises a warning; the entrypoint does this for Compose.
+[ -f .env ] || cp .env.example .env
+
+# Reinstall when composer.lock changes, sharing the Compose entrypoint's marker.
+lock_hash="$(md5sum composer.lock | cut -d' ' -f1)"
+if [ ! -x vendor/bin/pest ] || [ "$(cat vendor/.composer-lock.hash 2>/dev/null)" != "$lock_hash" ]; then
+    echo "Installing Composer dependencies..."
+    install=(sh -c 'composer install --no-interaction --no-progress --prefer-dist &&
+        echo "$1" >vendor/.composer-lock.hash' sh "$lock_hash")
+    # The entrypoint installs as root, so only the app container can update
+    # that vendor/. -T: git hooks have no terminal.
+    if app_serves_checkout; then
+        docker compose exec -T app "${install[@]}" </dev/null || abort "composer install failed."
+    else
+        run "${install[@]}" || abort "composer install failed."
     fi
 fi
 
-# Testcontainers needs the Docker socket; the browser container runs as the
-# host user, so it must be added to the socket's group.
-export DOCKER_GID="${DOCKER_GID:-$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 0)}"
-
-echo "Running the test suite before push..."
-
-if ! "$DOCKER_BIN" compose run --rm browser php ./vendor/bin/pest tests/Unit tests/Feature tests/Browser --compact; then
-    echo "Tests failed. Push aborted (use git push --no-verify to bypass)." >&2
-    exit 1
-fi
+echo "Running Pest --tia in Docker..."
+run php artisan config:clear || abort "Could not clear the cached config."
+run php "${PEST[@]}" || abort "Tests failed."
