@@ -78,18 +78,19 @@ use Testcontainers\Wait\WaitForHttp;
         ->withWait(new WaitForExec(['pg_isready', '-h', '127.0.0.1', '-U', 'postgres'], timeout: 60_000))
         ->start();
 
+    $valkeyPassword = bin2hex(random_bytes(16));
     $valkeyName = 'forum-tests-'.bin2hex(random_bytes(6));
     $registerCleanup($valkeyName);
 
     $valkey = (new GenericContainer('valkey/valkey:8-alpine'))
         ->withExposedPorts(6379)
         // Two Valkey databases per parallel worker: default and cache (see Tests\TestCase).
-        ->withCommand(['valkey-server', '--databases', '128'])
+        ->withCommand(['valkey-server', '--databases', '128', '--requirepass', $valkeyPassword])
         ->withPortGenerator($portZero)
         ->withName($valkeyName)
         ->withAutoRemove(true)
         ->withLabels(['forum.tests' => 'true'])
-        ->withWait(new WaitForExec(['valkey-cli', 'ping'], timeout: 60_000))
+        ->withWait(new WaitForExec(['valkey-cli', '-a', $valkeyPassword, 'ping'], timeout: 60_000))
         ->start();
 
     $rustfsName = 'forum-tests-'.bin2hex(random_bytes(6));
@@ -130,6 +131,8 @@ use Testcontainers\Wait\WaitForHttp;
         'DB_PORT' => (string) $postgres->getMappedPort(5432),
         'DB_USERNAME' => 'postgres',
         'DB_PASSWORD' => $dbPassword,
+        'REDIS_URL' => '',
+        'REDIS_PASSWORD' => $valkeyPassword,
         'REDIS_HOST' => $valkey->getHost(),
         'REDIS_PORT' => (string) $valkey->getMappedPort(6379),
         'AWS_ENDPOINT' => sprintf('http://%s:%d', $rustfs->getHost(), $rustfs->getMappedPort(9000)),

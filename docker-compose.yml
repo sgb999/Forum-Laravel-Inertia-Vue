@@ -76,9 +76,9 @@ services:
             # no HOME set, uid 1000 falls back to / and every launch fails.
             HOME: /tmp
         network_mode: host
-        # Primary group 82 (www-data) matches the entrypoint's chown of
-        # storage/ and bootstrap/cache, so tests can write logs/cache
-        # there despite the bind mount; BROWSER_UID stays the host user.
+        # The entrypoint chowns storage/ and bootstrap/cache to www-data, which
+        # the development image remaps to HOST_UID/HOST_GID, so BROWSER_UID
+        # must match HOST_UID. Group 82 (the old www-data) covers leftovers.
         user: "${BROWSER_UID:-1000}:${BROWSER_GID:-82}"
         working_dir: /var/www/html
         # Testcontainers (tests/bootstrap.php) starts the test services on the

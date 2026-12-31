@@ -36,6 +36,8 @@
         <server name="MAIL_MAILER" value="array" force="true" />
         <server name="QUEUE_CONNECTION" value="database" force="true" />
         <server name="REDIS_CLIENT" value="phpredis" force="true" />
+        <!-- A URL would override the test Valkey, and tests flush it. -->
+        <server name="REDIS_URL" value="" force="true" />
         <server name="SESSION_DRIVER" value="redis" force="true" />
         <server name="PULSE_ENABLED" value="false" force="true" />
         <server name="TELESCOPE_ENABLED" value="false" force="true" />

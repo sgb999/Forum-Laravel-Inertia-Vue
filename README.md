@@ -86,11 +86,18 @@ The **login** page and the real-time **chats / messages** pages follow the same 
 
 ### Tests
 
+First set `DOCKER_GID` in `.env` to the Docker socket's group (`stat -c %g /var/run/docker.sock`); Compose refuses to run the tests without it. If your `id -u` / `id -g` are not 1000, also set `HOST_UID`, `HOST_GID` and `BROWSER_UID`.
+
 ```bash
+# Unit and Feature
 docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm --no-deps app php ./vendor/bin/pest --parallel --compact --testsuite=Unit,Feature
+
+# Browser (build the assets first; --browser takes chrome, firefox or safari)
+docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm --no-deps vite sh -c 'pnpm install --frozen-lockfile && pnpm run build'
+docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm --no-deps browser php ./vendor/bin/pest tests/Browser --parallel --compact --browser chrome
 ```
 
-Tests start their own throwaway PostgreSQL, Valkey and RustFS containers with [Testcontainers](https://php.testcontainers.org/) (`tests/bootstrap.php`), so they need Docker but no pre-existing test services. The `app` and `browser` containers get the Docker socket for this, which gives them control of Docker on your machine. If tests report permission denied on the socket, set `DOCKER_GID` in `.env` to the socket's group (`stat -c %g /var/run/docker.sock`). A run killed with `kill -9` leaves its containers behind; remove them with `docker rm -f $(docker ps -aq --filter label=forum.tests)`.
+Tests start their own throwaway PostgreSQL, Valkey and RustFS containers with [Testcontainers](https://php.testcontainers.org/) (`tests/bootstrap.php`), so they need Docker but no pre-existing test services. The `app` and `browser` containers get the Docker socket for this, which gives them control of Docker on your machine. A run killed with `kill -9` leaves its containers behind; remove them with `docker rm -f $(docker ps -aq --filter label=forum.tests)`.
 
 ### Real-time messaging setup
 

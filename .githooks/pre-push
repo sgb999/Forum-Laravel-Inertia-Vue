@@ -65,6 +65,7 @@ app_serves_checkout() {
 host_can_run() {
     command -v php >/dev/null 2>&1 && [ -x vendor/bin/pest ] &&
         php vendor/composer/platform_check.php >/dev/null 2>&1 &&
+        php -r 'exit(extension_loaded("redis") && extension_loaded("pdo_pgsql") ? 0 : 1);' &&
         [ -w storage/logs ] &&
         docker info >/dev/null 2>&1
 }
@@ -81,7 +82,7 @@ fi
 case "$environment" in
     host)
         host_can_run ||
-            abort "The host cannot run the tests (PHP, vendor/ or storage/ permissions). Use PRE_PUSH_ENV=docker."
+            abort "The host cannot run the tests (PHP, its redis and pdo_pgsql extensions, vendor/ or storage/ permissions). Use PRE_PUSH_ENV=docker."
 
         echo "Running Pest --tia on the host..."
         php artisan config:clear
