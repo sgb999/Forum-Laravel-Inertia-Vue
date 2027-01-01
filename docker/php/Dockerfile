@@ -43,7 +43,7 @@ ENV VITE_REVERB_APP_KEY=${VITE_REVERB_APP_KEY} \
     VITE_REVERB_PORT=${VITE_REVERB_PORT} \
     VITE_REVERB_SCHEME=${VITE_REVERB_SCHEME}
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate
+RUN npm install -g pnpm@12.16.1
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile
 COPY . .
@@ -54,10 +54,8 @@ RUN pnpm run build
 ##############################################
 FROM node:26-alpine AS frontend-dev
 WORKDIR /var/www/html
-# corepack reads the version and sha512 from "packageManager" and verifies them.
-COPY package.json ./
 # pnpm --version fetches the native binary now, so containers need no download at start.
-RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate \
+RUN npm install -g pnpm@12.16.1 \
     && pnpm --version
 
 ##############################################
