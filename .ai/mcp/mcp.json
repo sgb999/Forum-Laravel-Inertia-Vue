@@ -10,9 +10,14 @@
       }
     },
     "laravel-boost": {
-      "command": "/usr/local/bin/php",
+      "command": "docker",
       "args": [
-        "/var/www/html/artisan",
+        "compose",
+        "exec",
+        "-T",
+        "app",
+        "php",
+        "artisan",
         "boost:mcp"
       ]
     },

@@ -114,6 +114,12 @@ if [ "$APP_ENV" != "production" ]; then
             fi
         fi
     fi
+
+    # Start Laravel Boost MCP alongside php-fpm (app only, not reverb/queue/scheduler).
+    # It exits when stdin closes, so tail holds stdin open.
+    if [ "$1" = "php-fpm" ]; then
+        tail -f /dev/null | php artisan boost:mcp >/dev/null &
+    fi
 fi
 
 exec "$@"
