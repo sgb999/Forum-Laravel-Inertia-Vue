@@ -82,7 +82,13 @@ return [
                     'scheme' => env('REVERB_SCHEME', 'https'),
                     'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
                 ],
-                'allowed_origins' => ['*'],
+                // Hostnames only (no scheme or port): Reverb compares against parse_url(origin, PHP_URL_HOST).
+                'allowed_origins' => array_values(array_filter(
+                    array_map('trim', explode(',', (string) env('REVERB_ALLOWED_ORIGINS', ''))),
+                    static fn (string $origin): bool => $origin !== '',
+                )) ?: array_values(array_filter([
+                    parse_url((string) env('APP_URL', ''), PHP_URL_HOST),
+                ])),
                 'ping_interval' => env('REVERB_APP_PING_INTERVAL', 60),
                 'activity_timeout' => env('REVERB_APP_ACTIVITY_TIMEOUT', 30),
                 'max_connections' => env('REVERB_APP_MAX_CONNECTIONS'),
