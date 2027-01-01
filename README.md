@@ -100,6 +100,8 @@ REVERB_SCHEME=https
 
 With the default `log` broadcast driver, messages are still stored and displayed on reload — they just aren't pushed in real time.
 
+`REVERB_ALLOWED_ORIGINS` optionally restricts which browser `Origin` hostnames Reverb accepts (comma-separated, **hostnames only** — no scheme or port, e.g. `forum.example.com,staging.forum.example.com`). When unset or blank, it falls back to the host of `APP_URL`.
+
 The frontend (`resources/js/echo.ts`) also needs `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT` and `VITE_REVERB_SCHEME`, which Vite inlines into the built JS at compile time rather than reading at runtime. In local dev, `pnpm run dev` reads these from `.env` like any other Vite env var. In the production image, they're passed as Docker build args from the same values as `REVERB_APP_KEY`/`HOST`/`PORT`/`SCHEME` (see `builder.args` in `config/deploy.yml`) - the app key is public by design, but `REVERB_APP_SECRET` must never be passed as a build arg.
 
 `builder.args` and `servers.reverb.proxy.host` are ERB evaluated by the `kamal` CLI against the shell environment of whoever runs it - they do **not** read `.kamal/secrets.<destination>`. Before running `kamal build` or `kamal deploy`, export `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` in that shell (e.g. `set -a; source .env.staging.deploy; set +a`). `REVERB_APP_KEY` and `REVERB_HOST` are validated with `require_env!` (checked in CI by `.kamal/validate_env.rb`) and raise `KeyError` (failing the build) if unset **or** blank/whitespace-only, rather than silently baking in an empty value; `REVERB_PORT` and `REVERB_SCHEME` default to `443`/`https` if omitted.
