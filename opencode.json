@@ -40,13 +40,8 @@
     "mcp": {
         "servers": {
             "laravel-boost": {
-                "type": "local",
-                "cwd": ".",
-                "command": [
-                    "docker", "compose",
-                    "exec", "-T", "app",
-                    "php", "artisan", "boost:mcp"
-                ]
+                "type": "remote",
+                "url": "http://127.0.0.1:8090/mcp/boost"
             },
             "nightwatch": {
                 "type": "remote",

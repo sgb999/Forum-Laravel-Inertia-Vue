@@ -84,6 +84,19 @@ The **login** page and the real-time **chats / messages** pages follow the same 
 6. Build or serve assets: `pnpm run dev` (development) or `pnpm run build` (production)
 7. Serve the app: `php artisan serve`
 
+### Laravel Boost MCP (Docker, development only)
+
+`docker compose up` also starts a `boost` service, which serves [Laravel Boost](https://github.com/laravel/boost) to AI tools at `http://127.0.0.1:8090/mcp/boost`. It runs against the same code and database as the `app` container. The Cursor, opencode and `.ai/mcp/mcp.json` configs already point to it. For Codex, add this to `.codex/config.toml`:
+
+```toml
+[mcp_servers.laravel-boost]
+url = "http://127.0.0.1:8090/mcp/boost"
+```
+
+- Boost's tools read the database and logs without a login, so the port listens on loopback only. Don't publish it more widely, and don't set `BOOST_MCP_HTTP` in `.env`: that would also expose it through nginx.
+- To use another port, set `BOOST_PORT` in `.env` and change the URL in your client config.
+- Fallback without the port: have the client run `docker compose exec -T app php artisan boost:mcp`. `boost:install` and `boost:update` may write the old `php artisan boost:mcp` command back into the client configs; restore the URL if they do.
+
 ### Real-time messaging setup
 
 The chat feature broadcasts through Laravel Reverb. To enable live message delivery, create a Reverb application and set its credentials in `.env`:

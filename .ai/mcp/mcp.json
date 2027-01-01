@@ -10,11 +10,8 @@
       }
     },
     "laravel-boost": {
-      "command": "/usr/local/bin/php",
-      "args": [
-        "/var/www/html/artisan",
-        "boost:mcp"
-      ]
+      "type": "http",
+      "url": "http://127.0.0.1:8090/mcp/boost"
     },
     "nightwatch": {
       "command": "npx",

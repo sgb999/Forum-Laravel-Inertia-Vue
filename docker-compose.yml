@@ -139,6 +139,32 @@ services:
                 condition: service_healthy
         networks: [laravel]
 
+    # Laravel Boost MCP for AI tools, at http://127.0.0.1:8090/mcp/boost.
+    # Its tools read the database and logs without a login: keep the port on loopback.
+    boost:
+        build: *app-build
+        image: *app-image
+        <<: *app-env
+        environment:
+            DB_HOST: ${COMPOSE_DB_HOST:-postgres}
+            BOOST_MCP_HTTP: "true"
+            # Runs as root, and devtools would create a root-only folder in
+            # storage/ that php-fpm (www-data) then fails to write to.
+            INERTIA_DEVTOOLS_ENABLED: "false"
+            # One slow tool call must not block other clients.
+            PHP_CLI_SERVER_WORKERS: 4
+        volumes:
+            - .:/var/www/html
+        # umask 0 keeps logs and views it creates writable by php-fpm.
+        command: sh -c "umask 0; exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload"
+        restart: unless-stopped
+        ports:
+            - "127.0.0.1:${BOOST_PORT:-8090}:8000"
+        depends_on:
+            postgres:
+                condition: service_healthy
+        networks: [laravel]
+
     rustfs:
         image: rustfs/rustfs:latest
         restart: unless-stopped
