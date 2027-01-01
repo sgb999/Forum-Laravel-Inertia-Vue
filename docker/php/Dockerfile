@@ -28,9 +28,25 @@ COPY . .
 RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-scripts
 
 ##############################################
+# Shared Node base: pnpm at the version in package.json "packageManager",
+# installed only if the tarball matches the sha512 pinned there.
+##############################################
+FROM node:26-alpine AS node-pnpm
+COPY package.json /tmp/package.json
+# pnpm --version fetches the native binary now, so containers need no download at start.
+RUN cd /tmp \
+    && pm="$(node -p "require('./package.json').packageManager")" \
+    && spec="${pm%%+*}" \
+    && npm pack "$spec" \
+    && echo "${pm#*+sha512.}  pnpm-${spec#*@}.tgz" | sha512sum -c - \
+    && npm install -g ./pnpm-*.tgz \
+    && pnpm --version \
+    && rm pnpm-*.tgz package.json
+
+##############################################
 # Stage 2: Frontend build (Vite / Inertia CSR)
 ##############################################
-FROM node:26-alpine AS frontend
+FROM node-pnpm AS frontend
 WORKDIR /app
 # Vite inlines these into the built JS at compile time (see resources/js/echo.ts).
 # Only public Reverb connection details - never pass REVERB_APP_SECRET here.
@@ -41,7 +57,6 @@ ARG VITE_REVERB_HOST
 ARG VITE_REVERB_PORT
 ARG VITE_REVERB_SCHEME
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile
 COPY . .
@@ -50,13 +65,8 @@ RUN pnpm run build
 ##############################################
 # Stage 2b: Frontend dev image (used by the `vite` service in compose)
 ##############################################
-FROM node:26-alpine AS frontend-dev
+FROM node-pnpm AS frontend-dev
 WORKDIR /var/www/html
-# corepack reads the version and sha512 from "packageManager" and verifies them.
-COPY package.json ./
-# pnpm --version fetches the native binary now, so containers need no download at start.
-RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate \
-    && pnpm --version
 
 ##############################################
 # Stage 3: Shared PHP base (app / reverb / queue / scheduler all use this)
