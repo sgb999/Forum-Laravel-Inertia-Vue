@@ -22,6 +22,7 @@
         "tightenco/ziggy": "^1.8"
     },
     "require-dev": {
+        "ext-pcntl": "*",
         "barryvdh/laravel-ide-helper": "^3.6",
         "brianium/paratest": "^7.27",
         "fruitcake/laravel-debugbar": "^4.4",
@@ -31,7 +32,8 @@
         "opsway/psr12-strict-coding-standard": "^1.1.1",
         "pestphp/pest": "^5.0",
         "pestphp/pest-plugin-browser": "^5.0",
-        "spatie/laravel-ignition": "^2.9"
+        "spatie/laravel-ignition": "^2.9",
+        "testcontainers/testcontainers": "^1.2"
     },
     "autoload": {
         "psr-4": {
