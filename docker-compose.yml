@@ -4,6 +4,9 @@ x-app-build: &app-build
     context: .
     dockerfile: docker/php/Dockerfile
     target: development
+    args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
 
 x-app-image: &app-image laravel-app:dev
 
@@ -69,12 +72,19 @@ services:
             # Own view cache: the app container owns the one in storage/, and
             # touch() fails on files owned by another user.
             VIEW_COMPILED_PATH: /tmp/views
+            # Firefox needs a writable HOME to find its profile folder; with
+            # no HOME set, uid 1000 falls back to / and every launch fails.
+            HOME: /tmp
         network_mode: host
-        # Primary group 82 (www-data) matches the entrypoint's chown of
-        # storage/ and bootstrap/cache, so tests can write logs/cache
-        # there despite the bind mount; BROWSER_UID stays the host user.
+        # The entrypoint chowns storage/ and bootstrap/cache to www-data, which
+        # the development image remaps to HOST_UID/HOST_GID, so BROWSER_UID
+        # must match HOST_UID. Group 82 (the old www-data) covers leftovers.
         user: "${BROWSER_UID:-1000}:${BROWSER_GID:-82}"
         working_dir: /var/www/html
+        # Testcontainers (tests/bootstrap.php) starts the test services on the
+        # host's Docker; the socket is added by docker-compose.test.yml.
+        # Host networking means the mapped ports are already reachable on
+        # 127.0.0.1, so no TESTCONTAINERS_HOST_OVERRIDE here.
         volumes:
             - .:/var/www/html
         profiles: [testing]
@@ -134,32 +144,6 @@ services:
             - .:/var/www/html
         command: php artisan schedule:work
         restart: unless-stopped
-        depends_on:
-            postgres:
-                condition: service_healthy
-        networks: [laravel]
-
-    # Laravel Boost MCP for AI tools, at http://127.0.0.1:8090/mcp/boost.
-    # Its tools read the database and logs without a login: keep the port on loopback.
-    boost:
-        build: *app-build
-        image: *app-image
-        <<: *app-env
-        environment:
-            DB_HOST: ${COMPOSE_DB_HOST:-postgres}
-            BOOST_MCP_HTTP: "true"
-            # Runs as root, and devtools would create a root-only folder in
-            # storage/ that php-fpm (www-data) then fails to write to.
-            INERTIA_DEVTOOLS_ENABLED: "false"
-            # One slow tool call must not block other clients.
-            PHP_CLI_SERVER_WORKERS: 4
-        volumes:
-            - .:/var/www/html
-        # umask 0 keeps logs and views it creates writable by php-fpm.
-        command: sh -c "umask 0; exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload"
-        restart: unless-stopped
-        ports:
-            - "127.0.0.1:${BOOST_PORT:-8090}:8000"
         depends_on:
             postgres:
                 condition: service_healthy

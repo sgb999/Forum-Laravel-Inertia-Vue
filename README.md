@@ -84,18 +84,20 @@ The **login** page and the real-time **chats / messages** pages follow the same 
 6. Build or serve assets: `pnpm run dev` (development) or `pnpm run build` (production)
 7. Serve the app: `php artisan serve`
 
-### Laravel Boost MCP (Docker, development only)
+### Tests
 
-`docker compose up` also starts a `boost` service, which serves [Laravel Boost](https://github.com/laravel/boost) to AI tools at `http://127.0.0.1:8090/mcp/boost`. It runs against the same code and database as the `app` container. The Cursor, opencode and `.ai/mcp/mcp.json` configs already point to it. For Codex, add this to `.codex/config.toml`:
+First set `DOCKER_GID` in `.env` to the Docker socket's group (`stat -c %g /var/run/docker.sock`); Compose refuses to run the tests without it. If your `id -u` / `id -g` are not 1000, also set `HOST_UID`, `HOST_GID` and `BROWSER_UID`.
 
-```toml
-[mcp_servers.laravel-boost]
-url = "http://127.0.0.1:8090/mcp/boost"
+```bash
+# Unit and Feature
+docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm --no-deps app php ./vendor/bin/pest --parallel --compact --testsuite=Unit,Feature
+
+# Browser (build the assets first; --browser takes chrome, firefox or safari)
+docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm --no-deps vite sh -c 'pnpm install --frozen-lockfile && pnpm run build'
+docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm --no-deps browser php ./vendor/bin/pest tests/Browser --parallel --compact --browser chrome
 ```
 
-- Boost's tools read the database and logs without a login, so the port listens on loopback only. Don't publish it more widely, and don't set `BOOST_MCP_HTTP` in `.env`: that would also expose it through nginx.
-- To use another port, set `BOOST_PORT` in `.env` and change the URL in your client config.
-- Fallback without the port: have the client run `docker compose exec -T app php artisan boost:mcp`. `boost:install` and `boost:update` may write the old `php artisan boost:mcp` command back into the client configs; restore the URL if they do.
+Tests start their own throwaway PostgreSQL, Valkey and RustFS containers with [Testcontainers](https://php.testcontainers.org/) (`tests/bootstrap.php`), so they need Docker but no pre-existing test services. The `app` and `browser` containers get the Docker socket for this, which gives them control of Docker on your machine. A run killed with `kill -9` leaves its containers behind; remove them with `docker rm -f $(docker ps -aq --filter label=forum.tests)`.
 
 ### Real-time messaging setup
 

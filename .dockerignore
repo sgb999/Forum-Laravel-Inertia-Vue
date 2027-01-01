@@ -26,6 +26,7 @@ storage/framework/sessions/*
 storage/framework/testing/*
 storage/framework/views/*
 tests/Browser/Screenshots
+tests/Browser/Traces
 .phpunit.cache
 .phpunit.result.cache
 .idea

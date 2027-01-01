@@ -28,22 +28,35 @@ COPY . .
 RUN composer dump-autoload --optimize --classmap-authoritative --no-dev --no-scripts
 
 ##############################################
+# Shared Node base: pnpm at the version in package.json "packageManager",
+# installed only if the tarball matches the sha512 pinned there.
+##############################################
+FROM node:26-alpine AS node-pnpm
+COPY package.json /tmp/package.json
+# pnpm --version fetches the native binary now, so containers need no download at start.
+RUN cd /tmp \
+    && pm="$(node -p "require('./package.json').packageManager")" \
+    && spec="${pm%%+*}" \
+    && npm pack "$spec" \
+    && echo "${pm#*+sha512.}  pnpm-${spec#*@}.tgz" | sha512sum -c - \
+    && npm install -g ./pnpm-*.tgz \
+    && pnpm --version \
+    && rm pnpm-*.tgz package.json
+
+##############################################
 # Stage 2: Frontend build (Vite / Inertia CSR)
 ##############################################
-FROM node:26-alpine AS frontend
+FROM node-pnpm AS frontend
 WORKDIR /app
 # Vite inlines these into the built JS at compile time (see resources/js/echo.ts).
 # Only public Reverb connection details - never pass REVERB_APP_SECRET here.
+# ARGs only, no ENV: the values are needed by the RUN below, and an ENV would
+# persist them in the image config after the build.
 ARG VITE_REVERB_APP_KEY
 ARG VITE_REVERB_HOST
 ARG VITE_REVERB_PORT
 ARG VITE_REVERB_SCHEME
-ENV VITE_REVERB_APP_KEY=${VITE_REVERB_APP_KEY} \
-    VITE_REVERB_HOST=${VITE_REVERB_HOST} \
-    VITE_REVERB_PORT=${VITE_REVERB_PORT} \
-    VITE_REVERB_SCHEME=${VITE_REVERB_SCHEME}
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store,sharing=locked \
     pnpm install --frozen-lockfile
 COPY . .
@@ -52,13 +65,8 @@ RUN pnpm run build
 ##############################################
 # Stage 2b: Frontend dev image (used by the `vite` service in compose)
 ##############################################
-FROM node:26-alpine AS frontend-dev
+FROM node-pnpm AS frontend-dev
 WORKDIR /var/www/html
-# corepack reads the version and sha512 from "packageManager" and verifies them.
-COPY package.json ./
-# pnpm --version fetches the native binary now, so containers need no download at start.
-RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare --activate \
-    && pnpm --version
 
 ##############################################
 # Stage 3: Shared PHP base (app / reverb / queue / scheduler all use this)
@@ -93,6 +101,7 @@ RUN chmod +x /usr/local/bin/install-php-extensions && \
         intl \
         zip \
         opcache \
+        redis \
         sockets
 
 WORKDIR /var/www/html
@@ -111,6 +120,10 @@ CMD ["php-fpm"]
 FROM base AS development
 
 ENV APP_ENV=local
+# Match www-data to the host user so bind-mounted files stay writable
+ARG UID=1000
+ARG GID=1000
+RUN sed -i -E "s/^(www-data:[^:]*):[0-9]+:[0-9]+:/\1:${UID}:${GID}:/" /etc/passwd && sed -i -E "s/^(www-data:[^:]*):[0-9]+:/\1:${GID}:/" /etc/group
 
 RUN install-php-extensions xdebug pcov
 COPY docker/php/xdebug.ini /usr/local/etc/php/conf.d/99-xdebug.ini
@@ -158,10 +171,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends nodejs npm \
     && rm -rf /var/lib/apt/lists/* \
     && chmod +x /usr/local/bin/install-php-extensions \
-    && install-php-extensions pdo_sqlite pdo_pgsql mbstring sockets pcntl gd
+    && install-php-extensions pdo_sqlite pdo_pgsql mbstring sockets pcntl gd exif intl bcmath zip redis
 
 RUN npm install -g playwright@1.64.1 \
-    && PLAYWRIGHT_BROWSERS_PATH=/ms-playwright playwright install --with-deps chromium \
+    && PLAYWRIGHT_BROWSERS_PATH=/ms-playwright playwright install --with-deps chromium firefox webkit \
     && rm -rf /var/lib/apt/lists/*
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright

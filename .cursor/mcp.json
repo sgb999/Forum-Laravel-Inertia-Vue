@@ -1,7 +1,11 @@
 {
     "mcpServers": {
         "laravel-boost": {
-            "url": "http://127.0.0.1:8090/mcp/boost"
+            "command": "php",
+            "args": [
+                "artisan",
+                "boost:mcp"
+            ]
         },
         "nightwatch": {
             "command": "npx",
