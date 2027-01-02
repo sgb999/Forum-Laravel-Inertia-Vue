@@ -1,0 +1,22 @@
+# Test-only overrides: load after docker-compose.yml, e.g.
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm --no-deps app php ./vendor/bin/pest --parallel --compact --testsuite=Unit,Feature
+# Testcontainers (tests/bootstrap.php) starts the test services on the host's
+# Docker, so the test containers need the socket and a way back to the host's
+# published ports. The socket gives these containers control of Docker on the
+# host; keep it out of the plain `docker compose up` stack.
+services:
+    app:
+        group_add:
+            - "${DOCKER_GID:?set DOCKER_GID in .env (stat -c %g /var/run/docker.sock)}"
+        environment:
+            TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock
+        extra_hosts:
+            - "host.docker.internal:host-gateway"
+
+    browser:
+        group_add:
+            - "${DOCKER_GID:?set DOCKER_GID in .env (stat -c %g /var/run/docker.sock)}"
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock

@@ -4,6 +4,9 @@ x-app-build: &app-build
     context: .
     dockerfile: docker/php/Dockerfile
     target: development
+    args:
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
 
 x-app-image: &app-image laravel-app:dev
 
@@ -69,15 +72,19 @@ services:
             # Own view cache: the app container owns the one in storage/, and
             # touch() fails on files owned by another user.
             VIEW_COMPILED_PATH: /tmp/views
-            # BROWSER_UID has no account in the image, so HOME would be the
-            # unwritable /; Firefox needs a writable home for its profile.
+            # Firefox needs a writable HOME to find its profile folder; with
+            # no HOME set, uid 1000 falls back to / and every launch fails.
             HOME: /tmp
         network_mode: host
-        # Primary group 82 (www-data) matches the entrypoint's chown of
-        # storage/ and bootstrap/cache, so tests can write logs/cache
-        # there despite the bind mount; BROWSER_UID stays the host user.
+        # The entrypoint chowns storage/ and bootstrap/cache to www-data, which
+        # the development image remaps to HOST_UID/HOST_GID, so BROWSER_UID
+        # must match HOST_UID. Group 82 (the old www-data) covers leftovers.
         user: "${BROWSER_UID:-1000}:${BROWSER_GID:-82}"
         working_dir: /var/www/html
+        # Testcontainers (tests/bootstrap.php) starts the test services on the
+        # host's Docker; the socket is added by docker-compose.test.yml.
+        # Host networking means the mapped ports are already reachable on
+        # 127.0.0.1, so no TESTCONTAINERS_HOST_OVERRIDE here.
         volumes:
             - .:/var/www/html
         profiles: [testing]

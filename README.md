@@ -84,6 +84,21 @@ The **login** page and the real-time **chats / messages** pages follow the same 
 6. Build or serve assets: `pnpm run dev` (development) or `pnpm run build` (production)
 7. Serve the app: `php artisan serve`
 
+### Tests
+
+First set `DOCKER_GID` in `.env` to the Docker socket's group (`stat -c %g /var/run/docker.sock`); Compose refuses to run the tests without it. If your `id -u` / `id -g` are not 1000, also set `HOST_UID`, `HOST_GID` and `BROWSER_UID`.
+
+```bash
+# Unit and Feature
+docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm --no-deps app php ./vendor/bin/pest --parallel --compact --testsuite=Unit,Feature
+
+# Browser (build the assets first; --browser takes chrome, firefox or safari)
+docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm --no-deps vite sh -c 'pnpm install --frozen-lockfile && pnpm run build'
+docker compose -f docker-compose.yml -f docker-compose.test.yml run --rm --no-deps browser php ./vendor/bin/pest tests/Browser --parallel --compact --browser chrome
+```
+
+Tests start their own throwaway PostgreSQL, Valkey and RustFS containers with [Testcontainers](https://php.testcontainers.org/) (`tests/bootstrap.php`), so they need Docker but no pre-existing test services. The `app` and `browser` containers get the Docker socket for this, which gives them control of Docker on your machine. A run killed with `kill -9` leaves its containers behind; remove them with `docker rm -f $(docker ps -aq --filter label=forum.tests)`.
+
 ### Real-time messaging setup
 
 The chat feature broadcasts through Laravel Reverb. To enable live message delivery, create a Reverb application and set its credentials in `.env`:
